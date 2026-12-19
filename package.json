@@ -26,7 +26,9 @@
     "lint": "npm run typecheck",
     "test": "tsx --import ./tests/setup/agent-dir.ts --test tests/*.test.ts",
     "check": "npm run lint && npm run test",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "bench": "tsx tools/bench.ts",
+    "test:e2e": "bash tests/e2e/individual-layout.e2e.sh && bash tests/e2e/aggregate-layout.e2e.sh && bash tests/e2e/review-preset.e2e.sh"
   },
   "keywords": [
     "pi-tool-display",
@@ -66,7 +68,9 @@
     "@earendil-works/pi-tui": "*"
   },
   "overrides": {
-    "protobufjs": "^7.6.5"
+    "protobufjs": "^7.6.5",
+    "minimatch": "^11.0.19",
+    "semver": "^7.8.6"
   },
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "^1.5.0",
