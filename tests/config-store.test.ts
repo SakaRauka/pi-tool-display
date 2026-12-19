@@ -5,6 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import {
   getToolDisplayConfigPath,
+  getToolDisplayProjectConfigPath,
   loadToolDisplayConfig,
   maybeImportLegacyConfig,
   normalizeToolDisplayConfig,
@@ -264,4 +265,77 @@ test("customToolOverrides lookups do not resolve inherited members", () => {
   // rebound prototype.
   const lookup = (normalized.customToolOverrides as Record<string, unknown>)["enabled"];
   assert.equal(lookup, undefined);
+});
+
+test("project config overrides user config key by key when enabled", () => {
+  withTempDir("pi-tool-display-project-config-", (dir) => {
+    const userConfigFile = getToolDisplayConfigPath();
+    const projectConfigFile = join(dir, ".pi", "pi-tool-display.json");
+    mkdirSync(join(dir, ".pi"), { recursive: true });
+    writeFileSync(
+      userConfigFile,
+      JSON.stringify({
+        previewLines: 5,
+        readOutputMode: "summary",
+        registerToolOverrides: { read: false },
+      }),
+      "utf8",
+    );
+    writeFileSync(
+      projectConfigFile,
+      JSON.stringify({
+        previewLines: 12,
+        registerToolOverrides: { read: true },
+      }),
+      "utf8",
+    );
+
+    try {
+      const result = loadToolDisplayConfig(undefined, dir);
+      assert.equal(result.error, undefined);
+      assert.equal(result.config.previewLines, 12);
+      assert.equal(result.config.readOutputMode, "summary");
+      assert.equal(result.config.registerToolOverrides.read, true);
+      assert.equal(result.config.registerToolOverrides.grep, true);
+    } finally {
+      rmSync(userConfigFile, { force: true });
+    }
+  });
+});
+
+test("project config is ignored when projectConfig is disabled", () => {
+  withTempDir("pi-tool-display-project-disabled-", (dir) => {
+    const userConfigFile = getToolDisplayConfigPath();
+    const projectConfigFile = join(dir, ".pi", "pi-tool-display.json");
+    mkdirSync(join(dir, ".pi"), { recursive: true });
+    writeFileSync(userConfigFile, JSON.stringify({ projectConfig: false, previewLines: 4 }), "utf8");
+    writeFileSync(projectConfigFile, JSON.stringify({ previewLines: 9 }), "utf8");
+
+    try {
+      const result = loadToolDisplayConfig(undefined, dir);
+      assert.equal(result.config.previewLines, 4);
+      assert.equal(result.config.projectConfig, false);
+    } finally {
+      rmSync(userConfigFile, { force: true });
+    }
+  });
+});
+
+test("invalid project config reports its path without discarding user settings", () => {
+  withTempDir("pi-tool-display-project-invalid-", (dir) => {
+    const userConfigFile = getToolDisplayConfigPath();
+    const projectConfigFile = getToolDisplayProjectConfigPath(dir);
+    mkdirSync(join(dir, ".pi"), { recursive: true });
+    writeFileSync(userConfigFile, JSON.stringify({ previewLines: 6 }), "utf8");
+    writeFileSync(projectConfigFile, "{broken", "utf8");
+
+    try {
+      const result = loadToolDisplayConfig(undefined, dir);
+      assert.match(result.error ?? "", /Failed to parse/);
+      assert.match(result.error ?? "", /pi-tool-display\.json/);
+      assert.equal(result.config.previewLines, 6);
+    } finally {
+      rmSync(userConfigFile, { force: true });
+    }
+  });
 });

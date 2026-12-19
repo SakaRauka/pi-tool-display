@@ -14,6 +14,7 @@ import {
 } from "./capabilities.js";
 import { registerToolDisplayOverrides } from "./tool-overrides.js";
 import { buildBashIntentSystemPrompt } from "./bash-intent.js";
+import { buildDoctorReport, collectDoctorInfo, type DoctorUiLike } from "./doctor.js";
 import { disposeAll, resetDisposed } from "./disposable.js";
 import { registerThinkingLabeling } from "./thinking-label.js";
 import registerNativeUserMessageBox from "./user-message-box-native.js";
@@ -92,7 +93,23 @@ export default function toolDisplayExtension(pi: ExtensionAPI): void {
     description: "Configure tool output rendering (OpenCode-style)",
     handler: async (args, ctx) => {
       const { runToolDisplayCommandHandler } = await import("./config-modal.js");
-      await runToolDisplayCommandHandler(args, ctx, { getConfig, setConfig, getCapabilities });
+      await runToolDisplayCommandHandler(args, ctx, {
+        getConfig,
+        setConfig,
+        getCapabilities,
+        getDoctorLines: (commandCtx) => {
+          refreshCapabilities();
+          return buildDoctorReport(
+            collectDoctorInfo(
+              pi,
+              getEffectiveConfig(),
+              capabilities,
+              commandCtx.ui as unknown as DoctorUiLike,
+              process.cwd(),
+            ),
+          );
+        },
+      });
     },
   });
 

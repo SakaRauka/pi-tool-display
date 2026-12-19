@@ -44,6 +44,7 @@ Not published to npm yet. Do not confuse the local package name with the unmaint
 /tool-display show             # print the effective config summary
 /tool-display reset            # back to the opencode preset
 /tool-display preset <name>    # opencode | balanced | verbose
+/tool-display doctor           # config paths, capabilities, API support, debug errors
 ```
 
 Modal controls cover every setting: the extension master switch, per-tool claim toggles, all output modes, preview and line budgets, bash intent and command truncation, diff layout, width, collapsing and wrapping, security toggles (`strictAnsiSanitization`, `allowExternalDiffPreviews`), thinking label, user message box, truncation hints, and debug logging. Only `customToolOverrides` stays a manual JSON edit because it maps arbitrary tool names. MCP and RTK controls only appear when the environment supports them. Presets switch the verbosity profile only; every other setting survives a preset change, and `reset` restores factory defaults.
@@ -66,6 +67,7 @@ Stored at `<agent-dir>/pi-tool-display.json` (respects `PI_CODING_AGENT_DIR`). L
 | `registerToolOverrides` | all `true` | Per built-in tool rendering claims |
 | `customToolOverrides` | `{}` | Opt-in rendering for named non-built-in tools |
 | `enableNativeUserMessageBox` | `true` | Bordered user prompt box |
+| `projectConfig` | `true` | Read `<cwd>/.pi/pi-tool-display.json` and let it override user settings |
 | `thinkingLabel` | `false` | Label thinking blocks; sets Pi's collapsed thinking label |
 | `readOutputMode` | `hidden` | `hidden` / `summary` / `preview` |
 | `searchOutputMode` | `hidden` | `hidden` / `count` / `preview` for grep, find, ls |

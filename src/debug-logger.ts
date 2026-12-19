@@ -41,7 +41,7 @@ const DEFAULT_FILE_SYSTEM: ToolDisplayDebugLoggerFileSystem = {
   appendFile,
 };
 
-function redactMessage(value: string): string {
+export function redactDebugMessage(value: string): string {
   return value.replace(SECRET_VALUE_PATTERN, "[REDACTED]");
 }
 
@@ -110,8 +110,8 @@ export function createToolDisplayDebugLogger(options: ToolDisplayDebugLoggerOpti
           : error === undefined
             ? ""
             : String(error);
-        const suffix = errorText ? ` ${redactMessage(errorText)}` : "";
-        const line = `${createDate().toISOString()} ${redactMessage(message)}${suffix}\n`;
+        const suffix = errorText ? ` ${redactDebugMessage(errorText)}` : "";
+        const line = `${createDate().toISOString()} ${redactDebugMessage(message)}${suffix}\n`;
         writeQueue = writeQueue.then(
           () => appendLine(line),
           () => appendLine(line),
@@ -126,6 +126,10 @@ export function createToolDisplayDebugLogger(options: ToolDisplayDebugLoggerOpti
       return writeQueue.catch(() => undefined);
     },
   };
+}
+
+export function getDebugLogFilePath(): string {
+  return DEFAULT_DEBUG_LOG_FILE;
 }
 
 const defaultDebugLogger = createToolDisplayDebugLogger();

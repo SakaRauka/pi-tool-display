@@ -24,7 +24,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "lint": "npm run typecheck",
-    "test": "tsx --test tests/*.test.ts",
+    "test": "tsx --import ./tests/setup/agent-dir.ts --test tests/*.test.ts",
     "check": "npm run lint && npm run test",
     "typecheck": "tsc -p tsconfig.json"
   },

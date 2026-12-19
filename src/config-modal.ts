@@ -16,6 +16,7 @@ interface ToolDisplayConfigController {
 	getConfig(): ToolDisplayConfig;
 	setConfig(next: ToolDisplayConfig, ctx: ExtensionCommandContext): void;
 	getCapabilities(): ToolDisplayCapabilities;
+	getDoctorLines?: (ctx: ExtensionCommandContext) => string[];
 }
 
 interface ModalOverlayOptions {
@@ -48,6 +49,7 @@ function summarizeConfig(config: ToolDisplayConfig, capabilities: ToolDisplayCap
 		`preset=${preset}`,
 		`owners={${toolOwnershipSummary(config)}}`,
 		`userBox=${toOnOff(config.enableNativeUserMessageBox)}`,
+		`projectConfig=${toOnOff(config.projectConfig)}`,
 		`read=${config.readOutputMode}`,
 		`search=${config.searchOutputMode}`,
 		`codemode=${config.codemodeOutputMode}`,
@@ -843,6 +845,14 @@ export function handleToolDisplayArgs(args: string, ctx: ExtensionCommandContext
 		return true;
 	}
 
+	if (normalized === "doctor") {
+		const lines = controller.getDoctorLines
+			? controller.getDoctorLines(ctx)
+			: ["pi-tool-display doctor: diagnostics are unavailable in this controller."];
+		ctx.ui.notify(lines.join("\n"), "info");
+		return true;
+	}
+
 	if (normalized.startsWith("preset ")) {
 		const candidate = normalized.slice("preset ".length).trim();
 		const preset = parseToolDisplayPreset(candidate);
@@ -856,7 +866,7 @@ export function handleToolDisplayArgs(args: string, ctx: ExtensionCommandContext
 		return true;
 	}
 
-	ctx.ui.notify(`Usage: /tool-display [show|reset|preset ${PRESET_COMMAND_HINT}]`, "warning");
+	ctx.ui.notify(`Usage: /tool-display [show|reset|preset ${PRESET_COMMAND_HINT}|doctor]`, "warning");
 	return true;
 }
 

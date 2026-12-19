@@ -24,11 +24,62 @@ import { toRecord } from "./tool-metadata.js";
 
 const CONFIG_DIR = resolvePiAgentDir();
 const CONFIG_FILE = join(CONFIG_DIR, "pi-tool-display.json");
+const LEGACY_NEXT_CONFIG_FILE = join(CONFIG_DIR, "pi-tool-display-next.json");
 // Legacy location from the pre-fork releases, where the config lived inside
 // the installed extension directory. Read-only after the one-time import.
 const LEGACY_CONFIG_FILE = join(CONFIG_DIR, "extensions", "pi-tool-display", "config.json");
+const PROJECT_CONFIG_SEGMENTS = [".pi", "pi-tool-display.json"] as const;
 
 let legacyImportAttempted = false;
+
+export function getToolDisplayProjectConfigPath(cwd: string = process.cwd()): string {
+	return join(cwd, ...PROJECT_CONFIG_SEGMENTS);
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isUnsafeRecordKey(key: string): boolean {
+	return key === "__proto__" || key === "constructor" || key === "prototype";
+}
+
+function mergeRawConfigs(
+	base: Record<string, unknown>,
+	override: Record<string, unknown>,
+): Record<string, unknown> {
+	const merged: Record<string, unknown> = {};
+	for (const key of Object.keys(base)) {
+		if (!isUnsafeRecordKey(key)) {
+			merged[key] = base[key];
+		}
+	}
+	for (const key of Object.keys(override)) {
+		if (isUnsafeRecordKey(key)) {
+			continue;
+		}
+		const baseValue = merged[key];
+		const overrideValue = override[key];
+		merged[key] =
+			isPlainRecord(baseValue) && isPlainRecord(overrideValue)
+				? mergeRawConfigs(baseValue, overrideValue)
+				: overrideValue;
+	}
+	return merged;
+}
+
+function readConfigFile(configFile: string): { raw?: unknown; rawText?: string; error?: string } {
+	if (!existsSync(configFile)) {
+		return {};
+	}
+	try {
+		const rawText = readFileSync(configFile, "utf-8");
+		return { raw: JSON.parse(rawText) as unknown, rawText };
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		return { error: `Failed to parse ${configFile}: ${message}` };
+	}
+}
 
 /**
  * Copy a pre-fork config to the new agent-dir location exactly once, so an
@@ -147,6 +198,7 @@ function cloneDefaultConfig(): ToolDisplayConfig {
 }
 
 let cachedConfigFile: string | undefined;
+let cachedProjectConfigFile: string | undefined;
 let cachedConfigFingerprint: string | undefined;
 let cachedConfigResult: ConfigLoadResult | undefined;
 
@@ -161,13 +213,17 @@ function cloneLoadResult(result: ConfigLoadResult): ConfigLoadResult {
 	};
 }
 
-function getConfigFingerprint(configFile: string): string {
+function getFileFingerprint(file: string): string {
 	try {
-		const stats = statSync(configFile);
+		const stats = statSync(file);
 		return `${stats.mtimeMs}:${stats.size}`;
 	} catch {
 		return "missing";
 	}
+}
+
+function getConfigFingerprint(configFile: string, projectFile?: string): string {
+	return `${getFileFingerprint(configFile)}|${projectFile ? getFileFingerprint(projectFile) : "none"}`;
 }
 
 function normalizeToolOverrideOwnership(
@@ -269,6 +325,7 @@ export function normalizeToolDisplayConfig(raw: unknown): ToolDisplayConfig {
 			source.enableNativeUserMessageBox,
 			DEFAULT_TOOL_DISPLAY_CONFIG.enableNativeUserMessageBox,
 		),
+		projectConfig: toBoolean(source.projectConfig, DEFAULT_TOOL_DISPLAY_CONFIG.projectConfig),
 		thinkingLabel: toBoolean(source.thinkingLabel, DEFAULT_TOOL_DISPLAY_CONFIG.thinkingLabel),
 		readOutputMode: toReadOutputMode(source.readOutputMode),
 		searchOutputMode: toSearchOutputMode(source.searchOutputMode),
@@ -311,34 +368,57 @@ export function normalizeToolDisplayConfig(raw: unknown): ToolDisplayConfig {
 	};
 }
 
-export function loadToolDisplayConfig(configFile = CONFIG_FILE): ConfigLoadResult {
-	if (configFile === CONFIG_FILE && !legacyImportAttempted) {
+export function loadToolDisplayConfig(
+	configFile = CONFIG_FILE,
+	cwd: string = process.cwd(),
+): ConfigLoadResult {
+	const useDefaultConfig = configFile === CONFIG_FILE;
+	if (useDefaultConfig && !legacyImportAttempted) {
 		legacyImportAttempted = true;
-		maybeImportLegacyConfig();
-	}
-	const fingerprint = getConfigFingerprint(configFile);
-	if (cachedConfigResult && cachedConfigFile === configFile && cachedConfigFingerprint === fingerprint) {
-		return cloneLoadResult(cachedConfigResult);
-	}
-
-	let result: ConfigLoadResult;
-	if (!existsSync(configFile)) {
-		result = { config: cloneDefaultConfig() };
-	} else {
-		try {
-			const rawText = readFileSync(configFile, "utf-8");
-			const rawConfig = JSON.parse(rawText) as unknown;
-			result = { config: normalizeToolDisplayConfig(rawConfig) };
-		} catch (error) {
-			const message = error instanceof Error ? error.message : String(error);
-			result = {
-				config: cloneDefaultConfig(),
-				error: `Failed to parse ${configFile}: ${message}`,
-			};
+		if (!maybeImportLegacyConfig(CONFIG_FILE, LEGACY_NEXT_CONFIG_FILE)) {
+			maybeImportLegacyConfig(CONFIG_FILE, LEGACY_CONFIG_FILE);
 		}
 	}
 
+	const projectFile = useDefaultConfig ? getToolDisplayProjectConfigPath(cwd) : undefined;
+	const fingerprint = getConfigFingerprint(configFile, projectFile);
+	if (
+		cachedConfigResult &&
+		cachedConfigFile === configFile &&
+		cachedProjectConfigFile === projectFile &&
+		cachedConfigFingerprint === fingerprint
+	) {
+		return cloneLoadResult(cachedConfigResult);
+	}
+
+	const errors: string[] = [];
+	const userSource = readConfigFile(configFile);
+	if (userSource.error) {
+		errors.push(userSource.error);
+	}
+	const userRaw = userSource.raw;
+	const userConfig = normalizeToolDisplayConfig(userRaw ?? {});
+
+	let effectiveRaw: unknown = userRaw ?? {};
+	if (projectFile && userConfig.projectConfig) {
+		const projectSource = readConfigFile(projectFile);
+		if (projectSource.error) {
+			errors.push(projectSource.error);
+		}
+		if (projectSource.raw !== undefined) {
+			effectiveRaw = mergeRawConfigs(
+				isPlainRecord(userRaw) ? userRaw : {},
+				isPlainRecord(projectSource.raw) ? projectSource.raw : {},
+			);
+		}
+	}
+
+	const result: ConfigLoadResult = errors.length > 0
+		? { config: normalizeToolDisplayConfig(effectiveRaw), error: errors.join("; ") }
+		: { config: normalizeToolDisplayConfig(effectiveRaw) };
+
 	cachedConfigFile = configFile;
+	cachedProjectConfigFile = projectFile;
 	cachedConfigFingerprint = fingerprint;
 	cachedConfigResult = cloneLoadResult(result);
 	return result;
@@ -353,6 +433,7 @@ export function saveToolDisplayConfig(config: ToolDisplayConfig, configFile = CO
 		writeFileSync(tmpFile, `${JSON.stringify(normalized, null, 2)}\n`, "utf-8");
 		renameSync(tmpFile, configFile);
 		cachedConfigFile = undefined;
+		cachedProjectConfigFile = undefined;
 		cachedConfigFingerprint = undefined;
 		cachedConfigResult = undefined;
 		return { success: true };
