@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-20
+
+### Fixed
+
+- Input lag on every keystroke caused by per-frame re-wrapping in the two new `Text` subclasses. `WrappedPreviewText` now caches wrapped rows per width and reuses `Text.render` cache on repeat renders; `BashCallText` caches capped rendering per `(text, maxLines, width, overflow label)` and renders into a cached local `Text` without mutating its own state or calling `setText` twice per frame.
+- Steady-state frame cost for an 850-bash-call session drops from ~97.9 ms to ~0.5 ms in the benchmark, and repeated `render()` calls with unchanged inputs perform no `wrapTextWithAnsi` work.
+- Added regression tests asserting wrap counts stay unchanged on repeat renders and that a many-bash-call transcript renders quickly.
+
 ## [1.0.0] - 2026-12-19
 
 Leia fork release of `pi-tool-display`, based on `noctrex/pi-tool-display-next` 0.9.0 and the original `MasuRii/pi-tool-display`.

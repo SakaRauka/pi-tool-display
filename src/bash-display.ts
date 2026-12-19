@@ -1,4 +1,5 @@
 import { Text, wrapTextWithAnsi } from "@earendil-works/pi-tui";
+import type { WrapTextFn } from "./wrapped-preview.js";
 import { sanitizeAnsiForThemedOutput, type UntrustedTextSanitizer } from "./ansi-utils.js";
 import { extractProgramName } from "./bash-intent.js";
 import { registerCleanup, unregisterCleanup } from "./disposable.js";
@@ -65,43 +66,70 @@ export class BashCallText extends Text {
 	private fullText = "";
 	private maxLines = 0;
 	private overflowLabel: (hidden: number) => string = (hidden) => `… +${hidden} lines`;
+	private overflowSignature = this.overflowLabel(0);
+	private textVersion = 0;
+	private cappedCache: { key: string; component: Text } | undefined;
+	private readonly wrapTextFn: WrapTextFn;
 
-	constructor(text = "", maxLines = 0, overflowLabel?: (hidden: number) => string) {
+	constructor(
+		text = "",
+		maxLines = 0,
+		overflowLabel?: (hidden: number) => string,
+		wrapText?: WrapTextFn,
+	) {
 		super(text, 0, 0);
 		this.fullText = text;
 		this.maxLines = Math.max(0, Math.floor(maxLines));
 		if (overflowLabel) {
 			this.overflowLabel = overflowLabel;
+			this.overflowSignature = overflowLabel(0);
 		}
+		this.wrapTextFn = wrapText ?? ((value, width) => wrapTextWithAnsi(value, width));
 	}
 
 	setCappedText(text: string, maxLines: number, overflowLabel: (hidden: number) => string): void {
+		const normalizedMaxLines = Math.max(0, Math.floor(maxLines));
+		const overflowSignature = overflowLabel(0);
+		const changed =
+			text !== this.fullText ||
+			normalizedMaxLines !== this.maxLines ||
+			overflowSignature !== this.overflowSignature;
+		if (text !== this.fullText) {
+			this.textVersion += 1;
+		}
 		this.fullText = text;
-		this.maxLines = Math.max(0, Math.floor(maxLines));
+		this.maxLines = normalizedMaxLines;
 		this.overflowLabel = overflowLabel;
+		this.overflowSignature = overflowSignature;
+		if (changed) {
+			this.cappedCache = undefined;
+		}
 		super.setText(text);
 	}
 
 	override setText(text: string): void {
-		this.fullText = text;
+		if (text !== this.fullText) {
+			this.fullText = text;
+			this.textVersion += 1;
+			this.cappedCache = undefined;
+		}
 		super.setText(text);
 	}
 
 	override render(width: number): readonly string[] {
-		if (this.maxLines > 0) {
-			const rows = wrapTextWithAnsi(this.fullText.replace(/\t/g, "   "), Math.max(1, width));
-			if (rows.length > this.maxLines) {
-				const hidden = rows.length - this.maxLines;
-				super.setText(`${rows.slice(0, this.maxLines).join("\n")}\n${this.overflowLabel(hidden)}`);
-			} else {
-				super.setText(this.fullText);
-			}
+		if (this.maxLines <= 0) {
+			return super.render(width);
 		}
-		const rendered = super.render(width);
-		if (this.maxLines > 0) {
-			super.setText(this.fullText);
+		const key = `${width}|${this.maxLines}|${this.textVersion}|${this.overflowSignature}`;
+		if (this.cappedCache?.key !== key) {
+			const rows = this.wrapTextFn(this.fullText.replace(/\t/g, "   "), Math.max(1, width));
+			const cappedText =
+				rows.length > this.maxLines
+					? `${rows.slice(0, this.maxLines).join("\n")}\n${this.overflowLabel(rows.length - this.maxLines)}`
+					: this.fullText;
+			this.cappedCache = { key, component: new Text(cappedText, 0, 0) };
 		}
-		return rendered;
+		return this.cappedCache.component.render(width);
 	}
 }
 

@@ -1,12 +1,15 @@
 import { Text, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { pluralize } from "./render-utils.js";
 
+export type WrapTextFn = (text: string, width: number) => readonly string[];
+
 export interface WrappedPreviewOptions {
 	bodyLines: string[];
 	tail: string;
 	rowLimit: number;
 	expanded: boolean;
 	formatOmitted: (text: string) => string;
+	wrapText?: WrapTextFn;
 }
 
 export class WrappedPreviewText extends Text {
@@ -15,6 +18,8 @@ export class WrappedPreviewText extends Text {
 	private readonly rowLimit: number;
 	private readonly expanded: boolean;
 	private readonly formatOmitted: (text: string) => string;
+	private readonly wrapTextFn: WrapTextFn;
+	private renderedWidth: number | undefined;
 
 	constructor(options: WrappedPreviewOptions) {
 		super(`${options.bodyLines.join("\n")}${options.tail}`, 0, 0);
@@ -23,13 +28,14 @@ export class WrappedPreviewText extends Text {
 		this.rowLimit = Math.max(0, Math.floor(options.rowLimit));
 		this.expanded = options.expanded;
 		this.formatOmitted = options.formatOmitted;
+		this.wrapTextFn = options.wrapText ?? ((text, width) => wrapTextWithAnsi(text, width));
 	}
 
 	override render(width: number): readonly string[] {
-		if (this.rowLimit > 0) {
+		if (this.rowLimit > 0 && this.renderedWidth !== width) {
 			const contentWidth = Math.max(1, width);
 			const rows = this.bodyLines.flatMap((line) =>
-				wrapTextWithAnsi(line.replace(/\t/g, "   "), contentWidth),
+				this.wrapTextFn(line.replace(/\t/g, "   "), contentWidth),
 			);
 			if (rows.length > this.rowLimit) {
 				const hidden = rows.length - this.rowLimit;
@@ -40,6 +46,7 @@ export class WrappedPreviewText extends Text {
 			} else {
 				this.setText(`${this.bodyLines.join("\n")}${this.tail}`);
 			}
+			this.renderedWidth = width;
 		}
 		return super.render(width);
 	}
