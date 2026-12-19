@@ -926,10 +926,10 @@ export function buildInspectorSettings(
 }
 
 function applyPreset(current: ToolDisplayConfig, preset: ToolDisplayPreset): ToolDisplayConfig {
-	// Presets switch the verbosity profile only: the output modes and the two
-	// line budgets they define. Everything else the user configured (master
-	// switch, tool claims, intent, diff tuning, security posture, logging)
-	// survives a preset switch; /tool-display reset restores factory defaults.
+	// Presets switch the verbosity/layout profile they define. Everything else
+	// the user configured (master switch, tool claims, intent, diff tuning,
+	// security posture, logging) survives a preset switch; /tool-display reset
+	// restores factory defaults.
 	const profile = getToolDisplayPresetConfig(preset);
 	return {
 		...current,
@@ -940,6 +940,9 @@ function applyPreset(current: ToolDisplayConfig, preset: ToolDisplayPreset): Too
 		bashOutputMode: profile.bashOutputMode,
 		previewLines: profile.previewLines,
 		bashCollapsedLines: profile.bashCollapsedLines,
+		toolCallLayout: profile.toolCallLayout,
+		aggregateFoldMessages: profile.aggregateFoldMessages,
+		aggregateShowDiffs: profile.aggregateShowDiffs,
 	};
 }
 

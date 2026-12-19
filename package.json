@@ -1,6 +1,6 @@
 {
   "name": "pi-tool-display",
-  "version": "0.9.0",
+  "version": "1.0.0",
   "description": "Compact tool call rendering, diff visualization, and output truncation extension for Pi coding agent. Leia fork of noctrex/pi-tool-display-next (0.9.0), based on MasuRii/pi-tool-display. Targets Pi 1.x via pi.registerToolRenderer.",
   "type": "module",
   "main": "./index.ts",

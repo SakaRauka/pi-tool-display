@@ -1,5 +1,5 @@
 {
-  "debug": false,
+  "enabled": true,
   "registerToolOverrides": {
     "read": true,
     "grep": true,
@@ -32,6 +32,7 @@
     "cacheReads": true,
     "localTime": true
   },
+  "thinkingLabel": false,
   "readOutputMode": "hidden",
   "searchOutputMode": "hidden",
   "mcpOutputMode": "hidden",
@@ -50,6 +51,8 @@
   "diffCollapsedLines": 24,
   "diffWordWrap": true,
   "allowExternalDiffPreviews": false,
+  "strictAnsiSanitization": false,
+  "debug": false,
   "showTruncationHints": true,
   "showRtkCompactionHints": false
 }

@@ -1,7 +1,7 @@
 import { cloneCustomToolOverrides } from "./config-store.js";
 import { DEFAULT_TOOL_DISPLAY_CONFIG, type CustomToolOverrideConfig, type ToolDisplayConfig } from "./types.js";
 
-export const TOOL_DISPLAY_PRESETS = ["opencode", "balanced", "verbose"] as const;
+export const TOOL_DISPLAY_PRESETS = ["opencode", "balanced", "verbose", "review"] as const;
 export type ToolDisplayPreset = (typeof TOOL_DISPLAY_PRESETS)[number];
 
 const TOOL_DISPLAY_PRESET_CONFIGS: Record<ToolDisplayPreset, ToolDisplayConfig> = {
@@ -27,6 +27,17 @@ const TOOL_DISPLAY_PRESET_CONFIGS: Record<ToolDisplayPreset, ToolDisplayConfig> 
 		bashOutputMode: "preview",
 		previewLines: 12,
 		bashCollapsedLines: 20,
+	},
+	review: {
+		...DEFAULT_TOOL_DISPLAY_CONFIG,
+		registerToolOverrides: { ...DEFAULT_TOOL_DISPLAY_CONFIG.registerToolOverrides },
+		readOutputMode: "hidden",
+		searchOutputMode: "count",
+		mcpOutputMode: "summary",
+		bashOutputMode: "summary",
+		toolCallLayout: "aggregate",
+		aggregateFoldMessages: true,
+		aggregateShowDiffs: true,
 	},
 };
 

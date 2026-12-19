@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - 2026-12-19
+
+Leia fork release of `pi-tool-display`, based on `noctrex/pi-tool-display-next` 0.9.0 and the original `MasuRii/pi-tool-display`.
+
+### Added
+
+- Fork identity: package and default user config renamed to `pi-tool-display` / `<agent-dir>/pi-tool-display.json`, with README provenance, CI matrix on Node 22/24 and a full `config/config.example.json` template.
+- Project config override: `<cwd>/.pi/pi-tool-display.json` is deep-merged over user config when `projectConfig` is enabled.
+- One-time config migration from `<agent-dir>/pi-tool-display-next.json` and `<agent-dir>/extensions/pi-tool-display/config.json`, with broken-file fallback.
+- `/tool-display doctor` diagnostics: version, config paths/validity, capabilities, API support, claimed built-ins and recent redacted debug errors.
+- Tabbed `/tool-display` modal with `Overview`, `Tools`, `Output`, `Diff`, `Bash`, `Advanced` and `About` tabs, live preview, keyboard shortcuts, 80x24 layout and full key coverage.
+- `/tool-display inspect <tool>`, `/tool-display export [path]` and `/tool-display layout individual|aggregate` commands.
+- Aggregate tool-call layout: pure `RunLedger`, ledger view with live/settled headers and receipt (`duration`, `tokens`, `cacheReads`, `localTime`), guarded transcript patch with feature detection and automatic individual-layout fallback, fold messages, edit/write and nested code-cell diffs, and Ctrl+O expansion.
+- `review` preset: hidden read output, search counts, summary bash/MCP output, aggregate layout with folded messages and visible diffs.
+- `bashCommandCollapsedLines` and `BashCallText` row-bound command display (`0` unlimited, Ctrl+O expands).
+- `WrappedPreviewText` row-bounded previews replacing the fixed 2000-column single-line cap (covers 20/40/120 column widths).
+- `search` adapter kind with `searchUnit` / `searchUnitPlural`, bold call targets, and `claimBuiltInToolDisplay(toolName, owner)` so other extensions can own built-ins without conflicts.
+- Hermetic test setup (`tests/setup/agent-dir.ts`) isolating every test from `~/.pi`, plus faux-provider e2e scripts for aggregate layout and the review preset.
+
+### Changed
+
+- Renamed package from `pi-tool-display-next` to `pi-tool-display`; package metadata and README describe the full provenance chain.
+- Previews now bound wrapped terminal rows instead of truncating logical lines by character count.
+- Preset application switches the layout/aggregate profile fields the preset defines; user settings outside the profile still survive preset changes.
+- `/tool-display reset` continues to restore factory defaults.
+
+### Fixed
+
+- Signed thinking blocks remain byte-for-byte unchanged in session context; legacy stored label cleanup preserves signatures.
+- Aggregate transcript patching restores prototypes on layout change, session shutdown, reload and dispose, and degrades to individual layout with one debug warning when Pi's row classes are unavailable.
+- README now documents every config key, architecture, migration precedence and troubleshooting; CHANGELOG covers the 1.0.0 fork release.
+
 ## [0.9.0] - 2026-12-07
 
 ### Changed
