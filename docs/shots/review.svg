@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="210" viewBox="0 0 820 210">
+  <rect width="820" height="210" rx="8" fill="#1b1d23"/>
+  <rect width="820" height="28" rx="8" fill="#26272e"/>
+  <circle cx="16" cy="14" r="5" fill="#ff5f56"/><circle cx="34" cy="14" r="5" fill="#ffbd2e"/><circle cx="52" cy="14" r="5" fill="#27c93f"/>
+  <text x="410" y="18" font-family="monospace" font-size="11" fill="#9aa0a6" text-anchor="middle">pi · review preset</text>
+  <g font-family="monospace" font-size="13">
+    <text x="16" y="52" fill="#58a6ff">/tool-display preset review</text>
+    <text x="16" y="84" fill="#3fb950">✓ <tspan fill="#c9d1d9" font-weight="bold">Tools</tspan>  5 calls · 1 turn · read ×2 · search ×1 · bash ×1 · edit ×1</text>
+    <text x="32" y="104" fill="#6e7681">took 4s · tok ↑8.1k ↓1.9k · cache read 6.4k</text>
+    <text x="16" y="132" fill="#8a919c">▸ <tspan fill="#c9d1d9" font-weight="bold">Edit</tspan>   <tspan fill="#e6edf3" font-weight="bold">src/aggregate/runs.ts</tspan></text>
+    <text x="32" y="150" fill="#3fb950">+42</text><text x="64" y="150" fill="#f85149">−12</text><text x="112" y="150" fill="#6e7681">· 3 hunks</text>
+    <text x="16" y="180" fill="#f85149">✗ <tspan fill="#c9d1d9" font-weight="bold">Bash</tspan>  npm run lint  · exit 1</text>
+    <text x="32" y="198" fill="#6e7681">error TS2322: Type 'string' is not assignable…</text>
+  </g>
+</svg>

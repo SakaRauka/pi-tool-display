@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="240" viewBox="0 0 820 240">
+  <rect width="820" height="240" rx="8" fill="#1b1d23"/>
+  <rect width="820" height="28" rx="8" fill="#26272e"/>
+  <circle cx="16" cy="14" r="5" fill="#ff5f56"/><circle cx="34" cy="14" r="5" fill="#ffbd2e"/><circle cx="52" cy="14" r="5" fill="#27c93f"/>
+  <text x="410" y="18" font-family="monospace" font-size="11" fill="#9aa0a6" text-anchor="middle">pi · individual layout</text>
+  <g font-family="monospace" font-size="13">
+    <text x="16" y="52" fill="#8a919c">▸ <tspan fill="#c9d1d9" font-weight="bold">Read</tspan>   <tspan fill="#e6edf3" font-weight="bold">src/tool-overrides.ts:1344-1409</tspan>            <tspan fill="#3fb950">✓ 12ms</tspan></text>
+    <text x="32" y="70" fill="#6e7681">↳ 66 lines · hidden · Ctrl+O</text>
+    <text x="16" y="94" fill="#8a919c">▸ <tspan fill="#c9d1d9" font-weight="bold">Bash</tspan>   <tspan fill="#e6edf3" font-weight="bold">npm test</tspan>                                   <tspan fill="#3fb950">✓ 3.2s</tspan></text>
+    <text x="32" y="112" fill="#6e7681">↳ 12 lines · hidden · Ctrl+O</text>
+    <text x="16" y="136" fill="#8a919c">▸ <tspan fill="#c9d1d9" font-weight="bold">Edit</tspan>   <tspan fill="#e6edf3" font-weight="bold">src/config-store.ts</tspan>                        <tspan fill="#3fb950">✓ 41ms</tspan></text>
+    <text x="32" y="154" fill="#6e7681">↳ <tspan fill="#3fb950">+18</tspan> <tspan fill="#f85149">−7</tspan>  · 2 hunks · Ctrl+O</text>
+    <text x="16" y="178" fill="#8a919c">▸ <tspan fill="#c9d1d9" font-weight="bold">MCP</tspan>  server · tool</text>
+    <text x="32" y="196" fill="#6e7681">↳ summary mode · Ctrl+O</text>
+    <text x="16" y="220" fill="#6e7681">─────────────────────────────────────────────────────────────</text>
+  </g>
+</svg>

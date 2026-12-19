@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="200" viewBox="0 0 820 200">
+  <rect width="820" height="200" rx="8" fill="#1b1d23"/>
+  <rect width="820" height="28" rx="8" fill="#26272e"/>
+  <circle cx="16" cy="14" r="5" fill="#ff5f56"/><circle cx="34" cy="14" r="5" fill="#ffbd2e"/><circle cx="52" cy="14" r="5" fill="#27c93f"/>
+  <text x="410" y="18" font-family="monospace" font-size="11" fill="#9aa0a6" text-anchor="middle">pi · aggregate layout</text>
+  <g font-family="monospace" font-size="13">
+    <text x="16" y="56" fill="#d29922">● <tspan fill="#c9d1d9" font-weight="bold">Tools</tspan>  4 calls · 2 turns · read ×2 · bash ×1 · edit ×1</text>
+    <text x="32" y="76" fill="#6e7681">↳ bash  npm test  · 3s</text>
+    <text x="16" y="110" fill="#3fb950">✓ <tspan fill="#c9d1d9" font-weight="bold">Tools</tspan>  6 calls · 2 turns · read ×2 · bash ×2 · edit ×1 · <tspan fill="#f85149">1 failed</tspan></text>
+    <text x="32" y="130" fill="#6e7681">took 7s · tok ↑12.4k ↓3.1k · cache read 8.2k · at 2026-12-19 04:24</text>
+    <text x="16" y="164" fill="#6e7681">─────────────────────────────────────────────────────────────</text>
+  </g>
+</svg>

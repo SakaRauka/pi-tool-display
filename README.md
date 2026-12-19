@@ -12,6 +12,14 @@ Compact, OpenCode-style tool rendering for the [Pi coding agent](https://github.
 
 </div>
 
+## Layouts
+
+Illustrative layout demos (not live captures):
+
+| Individual (default) | Aggregate (ledger) | Review preset |
+|---|---|---|
+| ![individual](docs/shots/individual.svg) | ![aggregate](docs/shots/aggregate.svg) | ![review](docs/shots/review.svg) |
+
 ## Install
 
 From git (works today):
