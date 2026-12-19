@@ -23,7 +23,7 @@ import {
 import { toRecord } from "./tool-metadata.js";
 
 const CONFIG_DIR = resolvePiAgentDir();
-const CONFIG_FILE = join(CONFIG_DIR, "pi-tool-display-next.json");
+const CONFIG_FILE = join(CONFIG_DIR, "pi-tool-display.json");
 // Legacy location from the pre-fork releases, where the config lived inside
 // the installed extension directory. Read-only after the one-time import.
 const LEGACY_CONFIG_FILE = join(CONFIG_DIR, "extensions", "pi-tool-display", "config.json");

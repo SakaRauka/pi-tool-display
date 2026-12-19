@@ -94,7 +94,7 @@ test("default config path is the fork file at the agent dir root", () => {
 
   assert.equal(
     configPath,
-    join(resolvePiAgentDir(), "pi-tool-display-next.json"),
+    join(resolvePiAgentDir(), "pi-tool-display.json"),
     "config lives directly in the agent dir, not inside extensions/",
   );
 });
@@ -102,7 +102,7 @@ test("default config path is the fork file at the agent dir root", () => {
 test("legacy config import copies valid JSON to an absent target", () => {
   withTempDir("pi-tool-display-legacy-import-", (dir) => {
     const legacyFile = join(dir, "legacy", "config.json");
-    const configFile = join(dir, "pi-tool-display-next.json");
+    const configFile = join(dir, "pi-tool-display.json");
     mkdirSync(join(dir, "legacy"), { recursive: true });
     writeFileSync(legacyFile, JSON.stringify({ previewLines: 3 }), "utf8");
 
@@ -117,7 +117,7 @@ test("legacy config import copies valid JSON to an absent target", () => {
 test("legacy config import skips when target exists", () => {
   withTempDir("pi-tool-display-legacy-skip-", (dir) => {
     const legacyFile = join(dir, "config.json");
-    const configFile = join(dir, "pi-tool-display-next.json");
+    const configFile = join(dir, "pi-tool-display.json");
     writeFileSync(legacyFile, JSON.stringify({ previewLines: 3 }), "utf8");
     writeFileSync(configFile, JSON.stringify({ previewLines: 7 }), "utf8");
 
@@ -131,7 +131,7 @@ test("legacy config import skips when target exists", () => {
 
 test("legacy config import skips when legacy file is missing or invalid", () => {
   withTempDir("pi-tool-display-legacy-invalid-", (dir) => {
-    const configFile = join(dir, "pi-tool-display-next.json");
+    const configFile = join(dir, "pi-tool-display.json");
 
     assert.equal(maybeImportLegacyConfig(configFile, join(dir, "missing.json")), false);
     assert.equal(existsSync(configFile), false, "no target written for missing legacy");
@@ -224,7 +224,7 @@ test("normalizeToolDisplayConfig normalizes strictAnsiSanitization and debug thr
 });
 
 test("settings saves preserve the debug and strictAnsiSanitization flags", () => {
-  const configFile = join(tmpdir(), `pi-tool-display-next-test-${Date.now()}-${Math.random().toString(36).slice(2)}.json`);
+  const configFile = join(tmpdir(), `pi-tool-display-test-${Date.now()}-${Math.random().toString(36).slice(2)}.json`);
   try {
     const saved = saveToolDisplayConfig(
       normalizeToolDisplayConfig({ debug: true, strictAnsiSanitization: true }),

@@ -1,7 +1,7 @@
 {
-  "name": "pi-tool-display-next",
+  "name": "pi-tool-display",
   "version": "0.9.0",
-  "description": "Compact tool call rendering, diff visualization, and output truncation extension for Pi coding agent. Actively maintained fork of MasuRii/pi-tool-display targeting Pi 1.x. Hides, collapses, and truncates verbose tool output for cleaner TUI display.",
+  "description": "Compact tool call rendering, diff visualization, and output truncation extension for Pi coding agent. Leia fork of noctrex/pi-tool-display-next (0.9.0), based on MasuRii/pi-tool-display. Targets Pi 1.x via pi.registerToolRenderer.",
   "type": "module",
   "main": "./index.ts",
   "exports": {
@@ -29,7 +29,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "keywords": [
-    "pi-tool-display-next",
+    "pi-tool-display",
     "pi-package",
     "pi",
     "pi-extension",
@@ -48,16 +48,8 @@
     "diff",
     "output-mode"
   ],
-  "author": "noctrex (original author: MasuRii)",
+  "author": "Leia fork (base: noctrex; original author: MasuRii)",
   "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/noctrex/pi-tool-display-next.git"
-  },
-  "bugs": {
-    "url": "https://github.com/noctrex/pi-tool-display-next/issues"
-  },
-  "homepage": "https://github.com/noctrex/pi-tool-display-next#readme",
   "engines": {
     "node": ">=22.19.0"
   },

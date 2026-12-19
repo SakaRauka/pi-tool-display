@@ -1,10 +1,10 @@
 <div align="center">
 
-# pi-tool-display-next
+# pi-tool-display
 
-Compact, OpenCode-style tool rendering for the [Pi coding agent](https://github.com/mariozechner/pi). Fork of [MasuRii/pi-tool-display](https://github.com/MasuRii/pi-tool-display), rebuilt for Pi >= 1.0 on the official `pi.registerToolRenderer` API.
+Compact, OpenCode-style tool rendering for the [Pi coding agent](https://github.com/mariozechner/pi). Leia fork of [noctrex/pi-tool-display-next](https://github.com/noctrex/pi-tool-display-next) 0.9.0, which rebuilt [MasuRii/pi-tool-display](https://github.com/MasuRii/pi-tool-display) for Pi >= 1.0 on the official `pi.registerToolRenderer` API.
 
-[![License](https://img.shields.io/github/license/noctrex/pi-tool-display-next?style=for-the-badge)](LICENSE)
+[![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Linux%20%7C%20Windows-blue?style=for-the-badge)]()
 
 </div>
@@ -14,16 +14,16 @@ Compact, OpenCode-style tool rendering for the [Pi coding agent](https://github.
 From git (works today):
 
 ```bash
-pi install git:github.com/noctrex/pi-tool-display-next
+pi install /path/to/pi-tool-display
 ```
 
 For local development:
 
 ```bash
-pi --extension /path/to/pi-tool-display-next/index.ts
+pi --extension /path/to/pi-tool-display/index.ts
 ```
 
-Not on npm yet - do not look for it there. Do NOT install `npm:pi-tool-display` either; that is the unmaintained upstream package for Pi 0.8x.
+Not published to npm yet. Do not confuse the local package name with the unmaintained upstream `npm:pi-tool-display` 0.5.0 for Pi 0.8x.
 
 > Upstream's README and releases describe the old tool. Any text that mentions tool wrapping, decoration, ownership discovery, or the bare `pi-tool-display` package name applies to the old tool only, not this fork.
 
@@ -58,7 +58,7 @@ Modal controls cover every setting: the extension master switch, per-tool claim 
 
 ## Configuration
 
-Stored at `<agent-dir>/pi-tool-display-next.json` (respects `PI_CODING_AGENT_DIR`). A pre-fork `extensions/pi-tool-display/config.json` is imported once and left in place. Starter template: `config/config.example.json`. Changes apply after `/reload`.
+Stored at `<agent-dir>/pi-tool-display.json` (respects `PI_CODING_AGENT_DIR`). Legacy `pi-tool-display-next.json` and pre-fork `extensions/pi-tool-display/config.json` are imported once and left in place. Project overrides can be placed in `<cwd>/.pi/pi-tool-display.json`; project settings override user settings when `projectConfig` is enabled. Starter template: `config/config.example.json`. Changes apply after `/reload`.
 
 | Option | Default | Notes |
 |--------|---------|-------|
@@ -104,7 +104,7 @@ Entries take `enabled` (default `true`), `kind` (`generic` or `mcp`), and `outpu
 ## Adapter API (for extension authors)
 
 ```ts
-import { decorateToolForDisplay } from "pi-tool-display-next/tool-display-api-consumer";
+import { decorateToolForDisplay } from "pi-tool-display/tool-display-api-consumer";
 
 decorateToolForDisplay(tool, { kind: "generic" });
 ```
@@ -124,8 +124,12 @@ npm install
 npm run check    # typecheck + full test suite
 ```
 
-## Credits
+## Provenance and credits
 
-Fork of [MasuRii/pi-tool-display](https://github.com/MasuRii/pi-tool-display). Also by the upstream author: [pi-image-tools](https://github.com/MasuRii/pi-image-tools), [pi-hide-messages](https://github.com/MasuRii/pi-hide-messages), [pi-startup-redraw-fix](https://github.com/MasuRii/pi-startup-redraw-fix), [pi-permission-system](https://github.com/MasuRii/pi-permission-system).
+- Original: [MasuRii/pi-tool-display](https://github.com/MasuRii/pi-tool-display) 0.5.0
+- Base for this fork: [noctrex/pi-tool-display-next](https://github.com/noctrex/pi-tool-display-next) 0.9.0 (MIT)
+- This fork: Leia `pi-tool-display`, preserving MIT license and original copyright.
+
+Also by the upstream author: [pi-image-tools](https://github.com/MasuRii/pi-image-tools), [pi-hide-messages](https://github.com/MasuRii/pi-hide-messages), [pi-startup-redraw-fix](https://github.com/MasuRii/pi-startup-redraw-fix), [pi-permission-system](https://github.com/MasuRii/pi-permission-system).
 
 MIT - [LICENSE](LICENSE).

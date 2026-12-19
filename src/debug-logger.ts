@@ -47,7 +47,7 @@ function redactMessage(value: string): string {
 
 /**
  * The logger is gated on the agent-dir configuration file
- * (`pi-tool-display-next.json`), the same file the README documents. The
+ * (`pi-tool-display.json`), the same file the README documents. The
  * pre-fork gate (a `config.json` inside the install directory) is gone: it
  * silently kept logging for upgraded installs and could not be turned off
  * through the documented settings.
