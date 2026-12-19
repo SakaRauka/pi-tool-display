@@ -12,9 +12,11 @@ import {
   detectToolDisplayCapabilities,
   type ToolDisplayCapabilities,
 } from "./capabilities.js";
-import { registerToolDisplayOverrides } from "./tool-overrides.js";
+import { getRegisteredToolDisplayAdapter, registerToolDisplayOverrides } from "./tool-overrides.js";
 import { buildBashIntentSystemPrompt } from "./bash-intent.js";
 import { buildDoctorReport, collectDoctorInfo, type DoctorUiLike } from "./doctor.js";
+import { inspectTool } from "./inspector.js";
+import { getTextField, isMcpToolCandidate } from "./tool-metadata.js";
 import { disposeAll, resetDisposed } from "./disposable.js";
 import { registerThinkingLabeling } from "./thinking-label.js";
 import registerNativeUserMessageBox from "./user-message-box-native.js";
@@ -108,6 +110,33 @@ export default function toolDisplayExtension(pi: ExtensionAPI): void {
               process.cwd(),
             ),
           );
+        },
+        inspectTool: (toolName) => {
+          refreshCapabilities();
+          let allTools: readonly unknown[] = [];
+          try {
+            allTools = pi.getAllTools?.() ?? [];
+          } catch {
+            allTools = [];
+          }
+          const tool = allTools.find((candidate) => getTextField(candidate, "name") === toolName);
+          const toolMeta = tool
+            ? {
+                registered: true,
+                isMcp: isMcpToolCandidate(tool),
+                label: getTextField(tool, "label"),
+                description: getTextField(tool, "description"),
+              }
+            : {
+                registered: false,
+                isMcp: isMcpToolCandidate({ name: toolName }),
+              };
+          return inspectTool({
+            config: getEffectiveConfig(),
+            toolName,
+            toolMeta,
+            adapter: getRegisteredToolDisplayAdapter(toolName),
+          });
         },
       });
     },

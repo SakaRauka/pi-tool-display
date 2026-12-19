@@ -23,6 +23,7 @@
   },
   "enableNativeUserMessageBox": true,
   "projectConfig": true,
+  "toolCallLayout": "individual",
   "readOutputMode": "hidden",
   "searchOutputMode": "hidden",
   "mcpOutputMode": "hidden",

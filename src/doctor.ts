@@ -57,11 +57,11 @@ function readPackageVersion(packagePath: string): string {
 	}
 }
 
-function detectExtensionVersion(): string {
+export function detectExtensionVersion(): string {
 	return readPackageVersion(join(dirname(fileURLToPath(import.meta.url)), "..", "package.json"));
 }
 
-function detectPiVersion(): string {
+export function detectPiVersion(): string {
 	try {
 		const require = createRequire(import.meta.url);
 		const packagePath = require.resolve("@earendil-works/pi-coding-agent/package.json");

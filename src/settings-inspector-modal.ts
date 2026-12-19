@@ -25,12 +25,18 @@ export interface InspectorSettingItem {
 	inspectorPath?: string;
 	inspectorAdvanced?: readonly string[];
 	searchTerms?: readonly string[];
+	tab?: string;
 }
 
 export interface SplitPaneInspectorModalOptions {
 	getSettings: () => readonly InspectorSettingItem[];
 	onChange: (id: string, value: string) => void;
 	onClose: () => void;
+	tabs?: readonly string[];
+	getLivePreview?: () => readonly string[];
+	onPresetCycle?: () => void;
+	onResetSection?: (tab: string) => void;
+	onSave?: () => void;
 }
 
 interface SplitPaneWidths {
@@ -144,12 +150,16 @@ export class SplitPaneInspectorModal implements ZellijModalContentRenderer {
 	private readonly icons = getModalIcons();
 	private selectedId: string | null = null;
 	private showAdvanced = false;
+	private showHelp = false;
+	private statusMessage = "";
+	private activeTab: string | null;
 
 	constructor(options: SplitPaneInspectorModalOptions, theme: Theme) {
 		this.options = options;
 		this.theme = theme;
 		this.searchInput = new Input();
 		this.searchInput.focused = true;
+		this.activeTab = options.tabs?.[0] ?? null;
 	}
 
 	render(width: number): string[] {
@@ -174,6 +184,38 @@ export class SplitPaneInspectorModal implements ZellijModalContentRenderer {
 			return;
 		}
 
+		if (this.hasTabs()) {
+			if (matchesKey(data, "tab")) {
+				this.moveTab(1);
+				return;
+			}
+			if (matchesKey(data, "shift+tab")) {
+				this.moveTab(-1);
+				return;
+			}
+			if (data === "?") {
+				this.showHelp = !this.showHelp;
+				return;
+			}
+			if (this.searchInput.getValue() === "") {
+				if (data === "p") {
+					this.options.onPresetCycle?.();
+					this.statusMessage = "Preset cycled.";
+					return;
+				}
+				if (data === "r") {
+					this.options.onResetSection?.(this.activeTab ?? "");
+					this.statusMessage = "Section reset.";
+					return;
+				}
+				if (data === "s") {
+					this.options.onSave?.();
+					this.statusMessage = "Saved.";
+					return;
+				}
+			}
+		}
+
 		if (matchesKey(data, "up")) {
 			this.moveSelection(-1);
 			return;
@@ -181,6 +223,16 @@ export class SplitPaneInspectorModal implements ZellijModalContentRenderer {
 
 		if (matchesKey(data, "down")) {
 			this.moveSelection(1);
+			return;
+		}
+
+		if (matchesKey(data, "left")) {
+			this.cycleSelectedValue(-1);
+			return;
+		}
+
+		if (matchesKey(data, "right")) {
+			this.cycleSelectedValue(1);
 			return;
 		}
 
@@ -210,7 +262,12 @@ export class SplitPaneInspectorModal implements ZellijModalContentRenderer {
 		const footer = this.buildFooterRow(width);
 		const listLines = this.buildListPaneLines(items, paneWidths.list, bodyRows);
 		const inspectorLines = this.buildInspectorPaneLines(this.getSelectedItem(items), paneWidths.inspector, bodyRows);
-		const lines: string[] = [header, divider];
+		const lines: string[] = [header];
+		const tabRow = this.buildTabRow(width);
+		if (tabRow) {
+			lines.push(tabRow);
+		}
+		lines.push(divider);
 		const dividerPaint = this.theme.fg("dim", "│");
 
 		for (let index = 0; index < bodyRows; index += 1) {
@@ -225,14 +282,16 @@ export class SplitPaneInspectorModal implements ZellijModalContentRenderer {
 	}
 
 	private renderStackedLayout(items: readonly InspectorSettingItem[], width: number): string[] {
-		const bodyRows = Math.max(BODY_ROW_MIN, Math.floor(getBodyRowBudget() / 2));
+		const bodyRows = Math.max(4, Math.floor(getBodyRowBudget() / 2));
 		const divider = this.theme.fg("dim", "─".repeat(Math.max(1, width)));
+		const tabRow = this.buildTabRow(width);
 		return [
 			this.buildHeaderRow(width),
+			...(tabRow ? [tabRow] : []),
 			divider,
 			...this.buildListPaneLines(items, width, bodyRows),
 			divider,
-			...this.buildInspectorPaneLines(this.getSelectedItem(items), width, bodyRows + 2),
+			...this.buildInspectorPaneLines(this.getSelectedItem(items), width, bodyRows + 6),
 			divider,
 			this.buildFooterRow(width),
 		];
@@ -264,9 +323,47 @@ export class SplitPaneInspectorModal implements ZellijModalContentRenderer {
 	}
 
 	private buildFooterRow(width: number): string {
+		if (this.hasTabs()) {
+			const base = "↑↓ · Space/←→ · Tab · p preset · r reset · s save · ? help · Esc close";
+			const text = this.statusMessage ? `${this.statusMessage} · ${base}` : base;
+			return this.theme.fg("dim", fitText(text, width));
+		}
 		const modeAction = this.showAdvanced ? "/ basic" : "/ advanced";
 		const text = [...FOOTER_ACTIONS.slice(0, 2), modeAction, FOOTER_ACTIONS[2]].join(" │ ");
 		return this.theme.fg("dim", fitText(text, width));
+	}
+
+	private hasTabs(): boolean {
+		return (this.options.tabs?.length ?? 0) > 0;
+	}
+
+	private moveTab(delta: number): void {
+		const tabs = this.options.tabs ?? [];
+		if (tabs.length === 0) {
+			return;
+		}
+		const currentIndex = Math.max(0, tabs.indexOf(this.activeTab ?? tabs[0]));
+		const nextIndex = (currentIndex + delta + tabs.length) % tabs.length;
+		this.activeTab = tabs[nextIndex] ?? tabs[0];
+		this.selectedId = null;
+		this.showHelp = false;
+		this.statusMessage = "";
+	}
+
+	private buildTabRow(width: number): string | undefined {
+		const tabs = this.options.tabs ?? [];
+		if (tabs.length === 0) {
+			return undefined;
+		}
+		const separator = this.theme.fg("dim", " │ ");
+		const row = tabs
+			.map((tab) =>
+				tab === this.activeTab
+					? this.theme.fg("accent", this.theme.bold(tab))
+					: this.theme.fg("muted", tab),
+			)
+			.join(separator);
+		return fitText(row, width);
 	}
 
 	private getAllSettings(): readonly InspectorSettingItem[] {
@@ -275,7 +372,10 @@ export class SplitPaneInspectorModal implements ZellijModalContentRenderer {
 
 	private getFilteredItems(): readonly InspectorSettingItem[] {
 		const query = this.searchInput.getValue().trim().toLowerCase();
-		const settings = this.getAllSettings();
+		const allSettings = this.getAllSettings();
+		const settings = this.hasTabs() && this.activeTab
+			? allSettings.filter((item) => item.tab === undefined || item.tab === this.activeTab)
+			: allSettings;
 		if (!query) {
 			return settings;
 		}
@@ -320,14 +420,14 @@ export class SplitPaneInspectorModal implements ZellijModalContentRenderer {
 		this.selectedId = items[nextIndex]?.id ?? this.selectedId;
 	}
 
-	private cycleSelectedValue(): void {
+	private cycleSelectedValue(delta = 1): void {
 		const item = this.getSelectedItem(this.getFilteredItems());
 		if (!item || !item.values || item.values.length === 0) {
 			return;
 		}
 
 		const currentIndex = item.values.indexOf(item.currentValue);
-		const nextIndex = (currentIndex + 1 + item.values.length) % item.values.length;
+		const nextIndex = (currentIndex + delta + item.values.length) % item.values.length;
 		const nextValue = item.values[nextIndex] ?? item.values[0];
 		if (!nextValue) {
 			return;
@@ -392,8 +492,44 @@ export class SplitPaneInspectorModal implements ZellijModalContentRenderer {
 			);
 		}
 
+		if (this.showHelp) {
+			return this.padRows(
+				[
+					this.theme.fg("accent", fitText("[ Help ]", safeWidth)),
+					"",
+					...this.colorWrappedBullets(
+						[
+							"Tab / Shift+Tab — switch tabs",
+							"↑ / ↓ — move selection",
+							"Space / Enter / ← / → — change value",
+							"p — cycle preset",
+							"r — reset current section",
+							"s — save config",
+							"/ — toggle advanced details",
+							"? — close help",
+							"Esc — close modal",
+						],
+						safeWidth,
+						"muted",
+					),
+				],
+				rowCount,
+				safeWidth,
+			);
+		}
+
 		const topLines: string[] = [this.theme.fg("accent", fitText(`[ ${selectedItem.inspectorTitle} ]`, safeWidth))];
 		for (let index = 0; index < INSPECTOR_TITLE_GAP_ROWS; index += 1) {
+			topLines.push("");
+		}
+		const previewLines = this.hasTabs() && this.activeTab === "Overview"
+			? this.options.getLivePreview?.() ?? []
+			: [];
+		if (previewLines.length > 0) {
+			topLines.push(this.theme.fg("dim", fitText("Preview:", safeWidth)));
+			for (const line of previewLines) {
+				topLines.push(this.theme.fg("muted", fitText(line, safeWidth)));
+			}
 			topLines.push("");
 		}
 		topLines.push(...this.colorWrappedParagraphs(selectedItem.inspectorSummary, safeWidth, "muted"));
@@ -411,7 +547,7 @@ export class SplitPaneInspectorModal implements ZellijModalContentRenderer {
 		}
 
 		const bottomLines: string[] = [];
-		if (selectedItem.inspectorPath) {
+		if (selectedItem.inspectorPath && rowCount >= 12) {
 			for (let index = 0; index < INSPECTOR_PATH_GAP_ROWS; index += 1) {
 				bottomLines.push(" ".repeat(safeWidth));
 			}

@@ -17,6 +17,7 @@ import {
 	CODEMODE_OUTPUT_MODES,
 	READ_OUTPUT_MODES,
 	SEARCH_OUTPUT_MODES,
+	TOOL_CALL_LAYOUTS,
 	type ToolDisplayConfig,
 	type ToolOverrideOwnership,
 } from "./types.js";
@@ -159,6 +160,12 @@ function toBashIntentMode(value: unknown): ToolDisplayConfig["bashIntentMode"] {
 	return BASH_INTENT_MODES.includes(value as ToolDisplayConfig["bashIntentMode"])
 		? (value as ToolDisplayConfig["bashIntentMode"])
 		: DEFAULT_TOOL_DISPLAY_CONFIG.bashIntentMode;
+}
+
+function toToolCallLayout(value: unknown): ToolDisplayConfig["toolCallLayout"] {
+	return TOOL_CALL_LAYOUTS.includes(value as ToolDisplayConfig["toolCallLayout"])
+		? (value as ToolDisplayConfig["toolCallLayout"])
+		: DEFAULT_TOOL_DISPLAY_CONFIG.toolCallLayout;
 }
 
 function toDiffViewMode(value: unknown): ToolDisplayConfig["diffViewMode"] {
@@ -326,6 +333,7 @@ export function normalizeToolDisplayConfig(raw: unknown): ToolDisplayConfig {
 			DEFAULT_TOOL_DISPLAY_CONFIG.enableNativeUserMessageBox,
 		),
 		projectConfig: toBoolean(source.projectConfig, DEFAULT_TOOL_DISPLAY_CONFIG.projectConfig),
+		toolCallLayout: toToolCallLayout(source.toolCallLayout),
 		thinkingLabel: toBoolean(source.thinkingLabel, DEFAULT_TOOL_DISPLAY_CONFIG.thinkingLabel),
 		readOutputMode: toReadOutputMode(source.readOutputMode),
 		searchOutputMode: toSearchOutputMode(source.searchOutputMode),

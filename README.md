@@ -44,8 +44,13 @@ Not published to npm yet. Do not confuse the local package name with the unmaint
 /tool-display show             # print the effective config summary
 /tool-display reset            # back to the opencode preset
 /tool-display preset <name>    # opencode | balanced | verbose
+/tool-display layout <name>    # individual | aggregate (individual is the current renderer)
+/tool-display inspect <tool>   # explain which resolver branch claims a tool
+/tool-display export [path]    # write the effective JSON config for a bug report
 /tool-display doctor           # config paths, capabilities, API support, debug errors
 ```
+
+The modal has `Overview`, `Tools`, `Output`, `Diff`, `Bash`, `Advanced`, and `About` tabs with a live preview on Overview. Keys: `↑↓` move, `Space/Enter/←→` change, `Tab/Shift+Tab` switch tabs, `p` cycle preset, `r` reset current tab, `s` save, `?` help, `/` toggle advanced details, `Esc` close.
 
 Modal controls cover every setting: the extension master switch, per-tool claim toggles, all output modes, preview and line budgets, bash intent and command truncation, diff layout, width, collapsing and wrapping, security toggles (`strictAnsiSanitization`, `allowExternalDiffPreviews`), thinking label, user message box, truncation hints, and debug logging. Only `customToolOverrides` stays a manual JSON edit because it maps arbitrary tool names. MCP and RTK controls only appear when the environment supports them. Presets switch the verbosity profile only; every other setting survives a preset change, and `reset` restores factory defaults.
 
@@ -68,6 +73,7 @@ Stored at `<agent-dir>/pi-tool-display.json` (respects `PI_CODING_AGENT_DIR`). L
 | `customToolOverrides` | `{}` | Opt-in rendering for named non-built-in tools |
 | `enableNativeUserMessageBox` | `true` | Bordered user prompt box |
 | `projectConfig` | `true` | Read `<cwd>/.pi/pi-tool-display.json` and let it override user settings |
+| `toolCallLayout` | `individual` | `individual` or `aggregate` layout selector |
 | `thinkingLabel` | `false` | Label thinking blocks; sets Pi's collapsed thinking label |
 | `readOutputMode` | `hidden` | `hidden` / `summary` / `preview` |
 | `searchOutputMode` | `hidden` | `hidden` / `count` / `preview` for grep, find, ls |

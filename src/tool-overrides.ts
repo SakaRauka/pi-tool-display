@@ -165,6 +165,15 @@ function getExternalToolOwner(toolName: string): string | undefined {
   return owners instanceof Map ? owners.get(toolName) : undefined;
 }
 
+export function getClaimedBuiltInOwner(toolName: string): string | undefined {
+  return getExternalToolOwner(toolName);
+}
+
+export function getRegisteredToolDisplayAdapter(toolName: string): ToolDisplayAdapter | undefined {
+  const api = (globalThis as GlobalWithToolDisplayApi)[TOOL_DISPLAY_API_KEY] as ResolverBackedToolDisplayApi | undefined;
+  return api && typeof api.getAdapter === "function" ? api.getAdapter(toolName) : undefined;
+}
+
 function captureExistingWriteContent(
   cwd: string,
   rawPath: unknown,

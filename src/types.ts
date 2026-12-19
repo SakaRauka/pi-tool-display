@@ -8,6 +8,7 @@ export const BASH_OUTPUT_MODES = ["opencode", "summary", "preview"] as const;
 export const BASH_INTENT_MODES = ["off", "render", "render-and-instruct"] as const;
 export const DIFF_VIEW_MODES = ["auto", "split", "unified"] as const;
 export const DIFF_INDICATOR_MODES = ["bars", "classic", "none"] as const;
+export const TOOL_CALL_LAYOUTS = ["individual", "aggregate"] as const;
 
 export type ReadOutputMode = (typeof READ_OUTPUT_MODES)[number];
 export type SearchOutputMode = (typeof SEARCH_OUTPUT_MODES)[number];
@@ -19,6 +20,7 @@ export type BashOutputMode = (typeof BASH_OUTPUT_MODES)[number];
 export type BashIntentMode = (typeof BASH_INTENT_MODES)[number];
 export type DiffViewMode = (typeof DIFF_VIEW_MODES)[number];
 export type DiffIndicatorMode = (typeof DIFF_INDICATOR_MODES)[number];
+export type ToolCallLayout = (typeof TOOL_CALL_LAYOUTS)[number];
 
 export const BUILT_IN_TOOL_OVERRIDE_NAMES = [
 	"read",
@@ -54,6 +56,7 @@ export interface ToolDisplayConfig {
 	customToolOverrides: Record<string, CustomToolOverrideConfig>;
 	enableNativeUserMessageBox: boolean;
 	projectConfig: boolean;
+	toolCallLayout: ToolCallLayout;
 	thinkingLabel: boolean;
 	readOutputMode: ReadOutputMode;
 	searchOutputMode: SearchOutputMode;
@@ -93,6 +96,7 @@ export const DEFAULT_TOOL_DISPLAY_CONFIG: ToolDisplayConfig = {
 	customToolOverrides: {},
 	enableNativeUserMessageBox: true,
 	projectConfig: true,
+	toolCallLayout: "individual",
 	thinkingLabel: false,
 	readOutputMode: "hidden",
 	searchOutputMode: "hidden",

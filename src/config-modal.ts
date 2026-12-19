@@ -1,6 +1,14 @@
 import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import type { ToolDisplayCapabilities } from "./capabilities.js";
-import { getToolDisplayConfigPath, normalizeToolDisplayConfig } from "./config-store.js";
+import {
+	getToolDisplayConfigPath,
+	getToolDisplayProjectConfigPath,
+	normalizeToolDisplayConfig,
+} from "./config-store.js";
+import { detectExtensionVersion, detectPiVersion } from "./doctor.js";
 import {
 	detectToolDisplayPreset,
 	getToolDisplayPresetConfig,
@@ -10,13 +18,19 @@ import {
 } from "./presets.js";
 import { shortenPath } from "./render-utils.js";
 import type { InspectorSettingItem } from "./settings-inspector-modal.js";
-import { type ToolDisplayConfig, BUILT_IN_TOOL_OVERRIDE_NAMES } from "./types.js";
+import {
+	BUILT_IN_TOOL_OVERRIDE_NAMES,
+	TOOL_CALL_LAYOUTS,
+	type ToolCallLayout,
+	type ToolDisplayConfig,
+} from "./types.js";
 
 interface ToolDisplayConfigController {
 	getConfig(): ToolDisplayConfig;
 	setConfig(next: ToolDisplayConfig, ctx: ExtensionCommandContext): void;
 	getCapabilities(): ToolDisplayCapabilities;
 	getDoctorLines?: (ctx: ExtensionCommandContext) => string[];
+	inspectTool?: (toolName: string, ctx: ExtensionCommandContext) => string[];
 }
 
 interface ModalOverlayOptions {
@@ -32,7 +46,100 @@ const BASH_COMMAND_MAX_CHARS_VALUES = ["0", "120", "200", "400", "800", "2000"] 
 const EXPANDED_PREVIEW_MAX_LINES_VALUES = ["0", "500", "1000", "2000", "4000", "8000", "20000"] as const;
 const DIFF_SPLIT_MIN_WIDTH_VALUES = ["70", "90", "120", "160", "200", "240"] as const;
 const DIFF_COLLAPSED_LINES_VALUES = ["4", "8", "12", "24", "48", "96", "240"] as const;
+const BASH_COMMAND_COLLAPSED_LINES_VALUES = ["0", "1", "3", "5", "10", "20", "40"] as const;
 const PRESET_COMMAND_HINT = TOOL_DISPLAY_PRESETS.join("|");
+
+export const TOOL_DISPLAY_MODAL_TABS = [
+	"Overview",
+	"Tools",
+	"Output",
+	"Diff",
+	"Bash",
+	"Advanced",
+	"About",
+] as const;
+
+function tabForSettingId(id: string): string {
+	if (id === "preset" || id === "enabled" || id === "toolCallLayout") {
+		return "Overview";
+	}
+	if (
+		id.startsWith("registerToolOverrides.") ||
+		id === "thinkingLabel" ||
+		id === "enableNativeUserMessageBox" ||
+		id === "customToolOverridesInfo"
+	) {
+		return "Tools";
+	}
+	if (
+		[
+			"readOutputMode",
+			"searchOutputMode",
+			"mcpOutputMode",
+			"codemodeOutputMode",
+			"bashOutputMode",
+			"previewLines",
+			"expandedPreviewMaxLines",
+			"bashCollapsedLines",
+			"bashCommandCollapsedLines",
+			"bashCommandMaxChars",
+		].includes(id)
+	) {
+		return "Output";
+	}
+	if (
+		[
+			"diffViewMode",
+			"diffIndicatorMode",
+			"diffSplitMinWidth",
+			"diffCollapsedLines",
+			"diffWordWrap",
+			"allowExternalDiffPreviews",
+		].includes(id)
+	) {
+		return "Diff";
+	}
+	if (
+		[
+			"bashIntentMode",
+			"bashIntentShowCommand",
+			"showTruncationHints",
+			"showRtkCompactionHints",
+		].includes(id)
+	) {
+		return "Bash";
+	}
+	if (id.startsWith("about.")) {
+		return "About";
+	}
+	return "Advanced";
+}
+
+function findDoctorLine(doctorLines: readonly string[] | undefined, prefix: string): string | undefined {
+	return doctorLines?.find((line) => line.startsWith(prefix))?.slice(prefix.length).trim();
+}
+
+export function buildLivePreview(config: ToolDisplayConfig): string[] {
+	const readDetail =
+		config.readOutputMode === "hidden"
+			? "hidden · Ctrl+O"
+			: config.readOutputMode === "summary"
+				? "summary"
+				: `preview · first ${config.previewLines} lines`;
+	const bashDetail =
+		config.bashOutputMode === "opencode"
+			? `${config.bashCollapsedLines} lines · hidden · Ctrl+O`
+			: config.bashOutputMode === "summary"
+				? "summary"
+				: `first ${config.previewLines} lines`;
+	const layoutLabel = config.toolCallLayout === "aggregate" ? "aggregate · ledger" : "individual";
+	return [
+		`▸ Read src/app.ts:10-42        ✓ 8ms · ${readDetail}`,
+		`▸ Bash npm test                 ✓ 3.2s · ${bashDetail}`,
+		`▸ Edit src/app.ts               ✓ 21ms · +4 −2 · 1 hunk`,
+		`  layout=${layoutLabel} · diff=${config.diffViewMode}/${config.diffIndicatorMode}`,
+	];
+}
 
 function toOnOff(value: boolean): string {
 	return value ? "on" : "off";
@@ -50,6 +157,7 @@ function summarizeConfig(config: ToolDisplayConfig, capabilities: ToolDisplayCap
 		`owners={${toolOwnershipSummary(config)}}`,
 		`userBox=${toOnOff(config.enableNativeUserMessageBox)}`,
 		`projectConfig=${toOnOff(config.projectConfig)}`,
+		`layout=${config.toolCallLayout}`,
 		`read=${config.readOutputMode}`,
 		`search=${config.searchOutputMode}`,
 		`codemode=${config.codemodeOutputMode}`,
@@ -100,6 +208,7 @@ function buildAdvancedNotes(
 export function buildInspectorSettings(
 	config: ToolDisplayConfig,
 	capabilities: ToolDisplayCapabilities,
+	doctorLines?: readonly string[],
 ): InspectorSettingItem[] {
 	const configPath = shortenPath(getToolDisplayConfigPath());
 	const items: InspectorSettingItem[] = [
@@ -588,7 +697,164 @@ export function buildInspectorSettings(
 		});
 	}
 
-	return items;
+	items.push(
+		{
+			id: "toolCallLayout",
+			label: "Tool call layout",
+			currentValue: config.toolCallLayout,
+			values: TOOL_CALL_LAYOUTS,
+			inspectorTitle: "Tool Call Layout",
+			inspectorSummary: [
+				"Individual keeps one row per tool call; aggregate folds a run's calls into a ledger row.",
+				"The layout switches immediately without reloading the session.",
+			],
+			inspectorOptions: TOOL_CALL_LAYOUTS.map((layout) => `${layout} — per-call rows`),
+			inspectorPath: configPath,
+			searchTerms: ["layout", "aggregate", "individual", "ledger", "tool call"],
+		},
+		{
+			id: "customToolOverridesInfo",
+			label: "Custom tool overrides",
+			currentValue: `${Object.keys(config.customToolOverrides).length} configured`,
+			inspectorTitle: "Custom Tool Overrides",
+			inspectorSummary: [
+				"Per-tool claims for extension and MCP tools live in the JSON config.",
+				"Use /tool-display export to copy the effective JSON; edit customToolOverrides in the user or project config.",
+			],
+			inspectorAdvanced: buildAdvancedNotes(config, capabilities, [
+				"Read-only here: edit JSON or run /tool-display export.",
+			]),
+			inspectorPath: configPath,
+			searchTerms: ["custom", "override", "mcp", "extension", "tools", "json"],
+		},
+		{
+			id: "bashCommandCollapsedLines",
+			label: "Bash command lines",
+			currentValue: String(config.bashCommandCollapsedLines),
+			values: BASH_COMMAND_COLLAPSED_LINES_VALUES,
+			inspectorTitle: "Bash Command Collapsed Lines",
+			inspectorSummary: [
+				"Maximum wrapped rows for the bash command while the call row is collapsed; 0 disables the cap.",
+				"Ctrl+O expands the call and shows the complete command.",
+			],
+			inspectorOptions: ["0 — unlimited command rows", "1 / 3 / 5 — compact command previews"],
+			inspectorPath: configPath,
+			searchTerms: ["bash", "command", "collapsed", "lines", "rows"],
+		},
+		{
+			id: "projectConfig",
+			label: "Project config",
+			currentValue: toOnOff(config.projectConfig),
+			values: ["on", "off"],
+			inspectorTitle: "Project Config",
+			inspectorSummary: [
+				"Reads <cwd>/.pi/pi-tool-display.json and lets it override user settings key by key.",
+				"Disable to ignore project overrides for this user configuration.",
+			],
+			inspectorOptions: ["on — project config overrides user config", "off — user config only"],
+			inspectorPath: configPath,
+			searchTerms: ["project", "workspace", "config", "override"],
+		},
+		{
+			id: "debug",
+			label: "Debug logging",
+			currentValue: toOnOff(config.debug),
+			values: ["on", "off"],
+			inspectorTitle: "Debug Logging",
+			inspectorSummary: [
+				"Appends redacted diagnostics to debug/debug.log in the install directory (1 MB cap).",
+				"Inspect recent errors with /tool-display doctor.",
+			],
+			inspectorOptions: ["on — write diagnostics", "off — no debug log"],
+			inspectorPath: configPath,
+			searchTerms: ["debug", "log", "diagnostics", "troubleshooting"],
+		},
+		{
+			id: "advanced.userConfigPath",
+			label: "User config path",
+			currentValue: configPath,
+			inspectorTitle: "User Config Path",
+			inspectorSummary: [
+				"Effective user configuration file, resolved from PI_CODING_AGENT_DIR or ~/.pi/agent.",
+			],
+			inspectorPath: configPath,
+			searchTerms: ["config", "path", "user", "file", "json"],
+		},
+		{
+			id: "advanced.projectConfigPath",
+			label: "Project config path",
+			currentValue: shortenPath(getToolDisplayProjectConfigPath()),
+			inspectorTitle: "Project Config Path",
+			inspectorSummary: [
+				"Workspace override file: <cwd>/.pi/pi-tool-display.json.",
+				"Project keys override user keys when projectConfig is on.",
+			],
+			inspectorPath: shortenPath(getToolDisplayProjectConfigPath()),
+			searchTerms: ["config", "path", "project", "workspace", "json"],
+		},
+		{
+			id: "about.version",
+			label: "Extension version",
+			currentValue: detectExtensionVersion(),
+			inspectorTitle: "Extension Version",
+			inspectorSummary: ["Version of this pi-tool-display fork."],
+			searchTerms: ["about", "version", "extension"],
+		},
+		{
+			id: "about.piVersion",
+			label: "Pi version",
+			currentValue: findDoctorLine(doctorLines, "pi version:") ?? detectPiVersion(),
+			inspectorTitle: "Pi Version",
+			inspectorSummary: ["Pi coding agent version detected at runtime."],
+			searchTerms: ["about", "version", "pi"],
+		},
+		{
+			id: "about.resolver",
+			label: "Resolver status",
+			currentValue: findDoctorLine(doctorLines, "pi api:")?.includes("registerToolRenderer=yes")
+				? "registered"
+				: "run doctor",
+			inspectorTitle: "Resolver Status",
+			inspectorSummary: [
+				"Shows whether pi.registerToolRenderer is available for this Pi session.",
+				"Run /tool-display doctor for the full capability report.",
+			],
+			searchTerms: ["about", "resolver", "renderer", "api", "doctor"],
+		},
+		{
+			id: "about.claims",
+			label: "Claimed built-ins",
+			currentValue: `${BUILT_IN_TOOL_OVERRIDE_NAMES.filter((name) => config.registerToolOverrides[name]).length}/${BUILT_IN_TOOL_OVERRIDE_NAMES.length}`,
+			inspectorTitle: "Claimed Built-ins",
+			inspectorSummary: [
+				"Number of built-in tools currently claimed by this extension.",
+				"Use /tool-display inspect <tool> to see why a specific tool is claimed.",
+			],
+			searchTerms: ["about", "claims", "built-in", "tools"],
+		},
+		{
+			id: "about.configPath",
+			label: "Config path",
+			currentValue: configPath,
+			inspectorTitle: "Config Path",
+			inspectorSummary: ["Path of the user config file that /tool-display saves to."],
+			inspectorPath: configPath,
+			searchTerms: ["about", "config", "path", "file"],
+		},
+		{
+			id: "about.doctor",
+			label: "Diagnostics",
+			currentValue: "run /tool-display doctor",
+			inspectorTitle: "Diagnostics",
+			inspectorSummary: doctorLines && doctorLines.length > 0 ? doctorLines : [
+				"Run /tool-display doctor for config paths, capabilities, API support and recent debug errors.",
+				"Use /tool-display export to save the effective JSON config for a bug report.",
+			],
+			searchTerms: ["about", "doctor", "diagnostics", "support", "export"],
+		},
+	);
+
+	return items.map((item) => ({ ...item, tab: item.tab ?? tabForSettingId(item.id) }));
 }
 
 function applyPreset(current: ToolDisplayConfig, preset: ToolDisplayPreset): ToolDisplayConfig {
@@ -664,6 +930,18 @@ export function applySetting(config: ToolDisplayConfig, id: string, value: strin
 			return {
 				...config,
 				debug: value === "on",
+			};
+		case "projectConfig":
+			return {
+				...config,
+				projectConfig: value === "on",
+			};
+		case "toolCallLayout":
+			return {
+				...config,
+				toolCallLayout: TOOL_CALL_LAYOUTS.includes(value as ToolCallLayout)
+					? (value as ToolCallLayout)
+					: config.toolCallLayout,
 			};
 		case "bashIntentMode":
 			return {
@@ -782,9 +1060,35 @@ function resolveResponsiveOverlayOptions(): ModalOverlayOptions {
 	};
 }
 
+export function exportToolDisplayConfig(
+	config: ToolDisplayConfig,
+	rawPath?: string,
+	cwd: string = process.cwd(),
+): { success: boolean; path: string; error?: string } {
+	const expanded = rawPath?.startsWith("~/")
+		? join(homedir(), rawPath.slice(2))
+		: rawPath;
+	const target = resolve(cwd, expanded && expanded.length > 0 ? expanded : "pi-tool-display-export.json");
+	try {
+		mkdirSync(dirname(target), { recursive: true });
+		writeFileSync(target, `${JSON.stringify(normalizeToolDisplayConfig(config), null, 2)}\n`, "utf8");
+		return { success: true, path: target };
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		return { success: false, path: target, error: message };
+	}
+}
+
 export async function openSettingsModal(ctx: ExtensionCommandContext, controller: ToolDisplayConfigController): Promise<void> {
 	const overlayOptions = resolveResponsiveOverlayOptions();
 	const capabilities = controller.getCapabilities();
+	const doctorLines = controller.getDoctorLines?.(ctx);
+	const defaultsById = new Map(
+		buildInspectorSettings(getToolDisplayPresetConfig("opencode"), capabilities, doctorLines).map((item) => [
+			item.id,
+			item.currentValue,
+		]),
+	);
 
 	const [{ ZellijModal }, { SplitPaneInspectorModal }] = await Promise.all([
 		import("./zellij-modal.js"),
@@ -795,12 +1099,43 @@ export async function openSettingsModal(ctx: ExtensionCommandContext, controller
 		(tui, theme, _keybindings, done) => {
 			const inspector = new SplitPaneInspectorModal(
 				{
-					getSettings: () => buildInspectorSettings(controller.getConfig(), capabilities),
+					getSettings: () => buildInspectorSettings(controller.getConfig(), capabilities, doctorLines),
 					onChange: (id, newValue) => {
 						const next = applySetting(controller.getConfig(), id, newValue);
 						controller.setConfig(next, ctx);
 					},
 					onClose: () => done(),
+					tabs: TOOL_DISPLAY_MODAL_TABS,
+					getLivePreview: () => buildLivePreview(controller.getConfig()),
+					onPresetCycle: () => {
+						const current = controller.getConfig();
+						const detected = detectToolDisplayPreset(current);
+						const currentIndex = TOOL_DISPLAY_PRESETS.indexOf(detected as ToolDisplayPreset);
+						const nextPreset =
+							TOOL_DISPLAY_PRESETS[(currentIndex + 1 + TOOL_DISPLAY_PRESETS.length) % TOOL_DISPLAY_PRESETS.length] ??
+							TOOL_DISPLAY_PRESETS[0];
+						controller.setConfig(applyPreset(current, nextPreset), ctx);
+					},
+					onResetSection: (tab) => {
+						if (!tab) {
+							return;
+						}
+						const current = controller.getConfig();
+						let next = current;
+						for (const item of buildInspectorSettings(current, capabilities, doctorLines)) {
+							if (item.tab !== tab || !item.values || item.values.length === 0) {
+								continue;
+							}
+							const defaultValue = defaultsById.get(item.id);
+							if (defaultValue !== undefined) {
+								next = applySetting(next, item.id, defaultValue);
+							}
+						}
+						controller.setConfig(next, ctx);
+					},
+					onSave: () => {
+						controller.setConfig(controller.getConfig(), ctx);
+					},
 				},
 				theme,
 			);
@@ -859,6 +1194,41 @@ export function handleToolDisplayArgs(args: string, ctx: ExtensionCommandContext
 		return true;
 	}
 
+	if (normalized === "inspect" || normalized.startsWith("inspect ")) {
+		const toolName = raw.slice("inspect".length).trim();
+		if (!toolName) {
+			ctx.ui.notify("Usage: /tool-display inspect <tool-name>", "warning");
+			return true;
+		}
+		const lines = controller.inspectTool
+			? controller.inspectTool(toolName, ctx)
+			: [`tool: ${toolName}`, "inspection is unavailable in this controller."];
+		ctx.ui.notify(lines.join("\n"), "info");
+		return true;
+	}
+
+	if (normalized === "layout" || normalized.startsWith("layout ")) {
+		const candidate = normalized.slice("layout".length).trim();
+		if (!TOOL_CALL_LAYOUTS.includes(candidate as ToolCallLayout)) {
+			ctx.ui.notify("Unknown layout. Use: /tool-display layout individual|aggregate", "warning");
+			return true;
+		}
+		controller.setConfig({ ...controller.getConfig(), toolCallLayout: candidate as ToolCallLayout }, ctx);
+		ctx.ui.notify(`Tool call layout set to ${candidate}.`, "info");
+		return true;
+	}
+
+	if (normalized === "export" || normalized.startsWith("export ")) {
+		const rawPath = raw.slice("export".length).trim();
+		const result = exportToolDisplayConfig(controller.getConfig(), rawPath || undefined);
+		if (result.success) {
+			ctx.ui.notify(`Exported effective config to ${result.path}.`, "info");
+		} else {
+			ctx.ui.notify(`Failed to export config: ${result.error ?? "unknown error"}`, "warning");
+		}
+		return true;
+	}
+
 	if (normalized.startsWith("preset ")) {
 		const candidate = normalized.slice("preset ".length).trim();
 		const preset = parseToolDisplayPreset(candidate);
@@ -872,7 +1242,10 @@ export function handleToolDisplayArgs(args: string, ctx: ExtensionCommandContext
 		return true;
 	}
 
-	ctx.ui.notify(`Usage: /tool-display [show|reset|preset ${PRESET_COMMAND_HINT}|doctor]`, "warning");
+	ctx.ui.notify(
+			`Usage: /tool-display [show|reset|preset ${PRESET_COMMAND_HINT}|layout individual|aggregate|inspect <tool>|export [path]|doctor]`,
+			"warning",
+		);
 	return true;
 }
 
