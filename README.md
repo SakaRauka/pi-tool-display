@@ -4,8 +4,11 @@
 
 Compact, OpenCode-style tool rendering for the [Pi coding agent](https://github.com/mariozechner/pi). Leia fork of [noctrex/pi-tool-display-next](https://github.com/noctrex/pi-tool-display-next) 0.9.0, which rebuilt [MasuRii/pi-tool-display](https://github.com/MasuRii/pi-tool-display) for Pi >= 1.0 on the official `pi.registerToolRenderer` API.
 
-[![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Linux%20%7C%20Windows-blue?style=for-the-badge)]()
+[![License](https://img.shields.io/github/license/SakaRauka/pi-tool-display?style=for-the-badge)](LICENSE)
+[![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Linux%20%7C%20Windows-blue?style=for-the-badge)](https://github.com/SakaRauka/pi-tool-display)
+[![Tests](https://img.shields.io/badge/tests-870%20passing-brightgreen?style=for-the-badge)](https://github.com/SakaRauka/pi-tool-display/actions)
+[![Pi](https://img.shields.io/badge/Pi-1.10.0-blueviolet?style=for-the-badge)](https://github.com/mariozechner/pi)
+[![Release](https://img.shields.io/badge/release-1.0.1-orange?style=for-the-badge)](https://github.com/SakaRauka/pi-tool-display/releases)
 
 </div>
 
