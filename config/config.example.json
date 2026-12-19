@@ -24,6 +24,14 @@
   "enableNativeUserMessageBox": true,
   "projectConfig": true,
   "toolCallLayout": "individual",
+  "aggregateFoldMessages": false,
+  "aggregateShowDiffs": true,
+  "aggregateReceipt": {
+    "duration": true,
+    "tokens": true,
+    "cacheReads": true,
+    "localTime": true
+  },
   "readOutputMode": "hidden",
   "searchOutputMode": "hidden",
   "mcpOutputMode": "hidden",

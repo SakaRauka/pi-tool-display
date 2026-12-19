@@ -73,7 +73,10 @@ Stored at `<agent-dir>/pi-tool-display.json` (respects `PI_CODING_AGENT_DIR`). L
 | `customToolOverrides` | `{}` | Opt-in rendering for named non-built-in tools |
 | `enableNativeUserMessageBox` | `true` | Bordered user prompt box |
 | `projectConfig` | `true` | Read `<cwd>/.pi/pi-tool-display.json` and let it override user settings |
-| `toolCallLayout` | `individual` | `individual` or `aggregate` layout selector |
+| `toolCallLayout` | `individual` | `individual` or `aggregate` ledger layout |
+| `aggregateFoldMessages` | `false` | In aggregate layout, hide intermediate assistant messages with tool calls |
+| `aggregateShowDiffs` | `true` | Keep edit/write diffs visible while aggregate ledger counts them |
+| `aggregateReceipt` | all `true` | Aggregate receipt fields: `duration`, `tokens`, `cacheReads`, `localTime` |
 | `thinkingLabel` | `false` | Label thinking blocks; sets Pi's collapsed thinking label |
 | `readOutputMode` | `hidden` | `hidden` / `summary` / `preview` |
 | `searchOutputMode` | `hidden` | `hidden` / `count` / `preview` for grep, find, ls |

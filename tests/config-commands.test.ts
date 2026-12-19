@@ -147,6 +147,12 @@ test("all configurable keys are exposed across modal tabs", () => {
 		"strictAnsiSanitization",
 		"debug",
 		"projectConfig",
+		"aggregateFoldMessages",
+		"aggregateShowDiffs",
+		"aggregateReceipt.duration",
+		"aggregateReceipt.tokens",
+		"aggregateReceipt.cacheReads",
+		"aggregateReceipt.localTime",
 		"advanced.userConfigPath",
 		"advanced.projectConfigPath",
 		"about.version",
@@ -170,6 +176,31 @@ test("all configurable keys are exposed across modal tabs", () => {
 test("toolCallLayout normalizes invalid values to individual", () => {
 	assert.equal(normalizeToolDisplayConfig({ toolCallLayout: "aggregate" }).toolCallLayout, "aggregate");
 	assert.equal(normalizeToolDisplayConfig({ toolCallLayout: "weird" }).toolCallLayout, "individual");
+});
+
+test("aggregate settings normalize with defaults and nested receipt overrides", () => {
+	const defaults = normalizeToolDisplayConfig({});
+	assert.equal(defaults.aggregateFoldMessages, false);
+	assert.equal(defaults.aggregateShowDiffs, true);
+	assert.deepEqual(defaults.aggregateReceipt, {
+		duration: true,
+		tokens: true,
+		cacheReads: true,
+		localTime: true,
+	});
+	const custom = normalizeToolDisplayConfig({
+		aggregateFoldMessages: true,
+		aggregateShowDiffs: false,
+		aggregateReceipt: { tokens: false, localTime: false },
+	});
+	assert.equal(custom.aggregateFoldMessages, true);
+	assert.equal(custom.aggregateShowDiffs, false);
+	assert.deepEqual(custom.aggregateReceipt, {
+		duration: true,
+		tokens: false,
+		cacheReads: true,
+		localTime: false,
+	});
 });
 
 test("live preview reflects effective output modes and layout", () => {

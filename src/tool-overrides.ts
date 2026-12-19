@@ -6,9 +6,10 @@ import type {
   GrepToolDetails,
   LsToolDetails,
   ReadToolDetails,
+  ToolDefinition,
   ToolRenderResultOptions,
 } from "@earendil-works/pi-coding-agent";
-import { formatSize } from "@earendil-works/pi-coding-agent";
+import { createEditToolDefinition, createWriteToolDefinition, formatSize } from "@earendil-works/pi-coding-agent";
 import { Container, Spacer, Text } from "@earendil-works/pi-tui";
 import { renderBashCall, getBashPreviewCache, type BashPreviewCache } from "./bash-display.js";
 import { codemodeRenderers, type CodemodeNextRenderers } from "./codemode-display.js";
@@ -127,6 +128,8 @@ const TOOL_DISPLAY_EXTERNAL_OWNERS_KEY = Symbol.for("pi-tool-display.externalToo
 const TOOL_DISPLAY_PENDING_DECORATIONS_KEY = Symbol.for("pi-tool-display.pendingDecorations.v1");
 
 export type ToolDisplayKind = "read" | "edit" | "mcp" | "search" | "generic";
+
+export type DiffToolDefinitionLookup = (toolName: string) => ToolDefinition | undefined;
 
 export interface ToolDisplayAdapter {
   id?: string;
@@ -1439,7 +1442,7 @@ function installToolDisplayApi(getConfig: ConfigGetter): ResolverBackedToolDispl
 export function registerToolDisplayOverrides(
   pi: ExtensionAPI,
   getConfig: ConfigGetter,
-): void {
+): DiffToolDefinitionLookup {
   const toolDisplayApi = installToolDisplayApi(getConfig);
   registerCleanup(() => {
     const globalWithApi = globalThis as GlobalWithToolDisplayApi;
@@ -1450,6 +1453,34 @@ export function registerToolDisplayOverrides(
 
   const writeExecutionMetaByToolCallId = new Map<string, WriteExecutionMeta>();
   const mcpCandidateCache = new Map<string, { isMcp: boolean; label: string }>();
+  const diffToolDefinitions = new Map<string, ToolDefinition>();
+
+  const getDiffToolDefinition: DiffToolDefinitionLookup = (toolName) => {
+    if (toolName !== "edit" && toolName !== "write") {
+      return undefined;
+    }
+    const existing = diffToolDefinitions.get(toolName);
+    if (existing) {
+      return existing;
+    }
+    try {
+      const base = toolName === "edit"
+        ? createEditToolDefinition(process.cwd())
+        : createWriteToolDefinition(process.cwd());
+      const renderers = builtInRenderers(toolName, getConfig, writeExecutionMetaByToolCallId);
+      const definition = {
+        ...base,
+        renderShell: "default",
+        renderCall: renderers.renderCall,
+        renderResult: renderers.renderResult,
+      } as unknown as ToolDefinition;
+      diffToolDefinitions.set(toolName, definition);
+      return definition;
+    } catch (error) {
+      logToolDisplayDebug("Failed to prepare diff tool definition.", error);
+      return undefined;
+    }
+  };
 
   // Capture pre-write content BEFORE execution so the write renderer can show
   // a real before/after diff. Pi's native write result carries no previous
@@ -1499,9 +1530,10 @@ export function registerToolDisplayOverrides(
   };
   if (typeof piWithRendererApi.registerToolRenderer !== "function") {
     logToolDisplayDebug("pi.registerToolRenderer is unavailable; tool display rendering is disabled for this Pi version.");
-    return;
+    return getDiffToolDefinition;
   }
   piWithRendererApi.registerToolRenderer(resolver);
+  return getDiffToolDefinition;
 }
 
 function resolveToolRenderers(

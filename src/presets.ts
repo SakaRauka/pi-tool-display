@@ -66,6 +66,12 @@ function configsEqual(a: ToolDisplayConfig, b: ToolDisplayConfig): boolean {
 		customToolOverridesEqual(a, b) &&
 		a.enableNativeUserMessageBox === b.enableNativeUserMessageBox &&
 		a.toolCallLayout === b.toolCallLayout &&
+		a.aggregateFoldMessages === b.aggregateFoldMessages &&
+		a.aggregateShowDiffs === b.aggregateShowDiffs &&
+		a.aggregateReceipt.duration === b.aggregateReceipt.duration &&
+		a.aggregateReceipt.tokens === b.aggregateReceipt.tokens &&
+		a.aggregateReceipt.cacheReads === b.aggregateReceipt.cacheReads &&
+		a.aggregateReceipt.localTime === b.aggregateReceipt.localTime &&
 		a.readOutputMode === b.readOutputMode &&
 		a.searchOutputMode === b.searchOutputMode &&
 		a.mcpOutputMode === b.mcpOutputMode &&
@@ -90,6 +96,7 @@ export function getToolDisplayPresetConfig(preset: ToolDisplayPreset): ToolDispl
 		...config,
 		registerToolOverrides: { ...config.registerToolOverrides },
 		customToolOverrides: cloneCustomToolOverrides(config.customToolOverrides),
+		aggregateReceipt: { ...config.aggregateReceipt },
 	};
 }
 

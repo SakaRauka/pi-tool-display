@@ -2,6 +2,7 @@ import type {
   ExtensionAPI,
   ExtensionCommandContext,
 } from "@earendil-works/pi-coding-agent";
+import * as piCodingAgent from "@earendil-works/pi-coding-agent";
 import {
   loadToolDisplayConfig,
   normalizeToolDisplayConfig,
@@ -13,6 +14,7 @@ import {
   type ToolDisplayCapabilities,
 } from "./capabilities.js";
 import { getRegisteredToolDisplayAdapter, registerToolDisplayOverrides } from "./tool-overrides.js";
+import { registerAggregateDisplay } from "./aggregate/transcript-layout.js";
 import { buildBashIntentSystemPrompt } from "./bash-intent.js";
 import { buildDoctorReport, collectDoctorInfo, type DoctorUiLike } from "./doctor.js";
 import { inspectTool } from "./inspector.js";
@@ -66,6 +68,8 @@ export default function toolDisplayExtension(pi: ExtensionAPI): void {
   const getEffectiveConfig = (): ToolDisplayConfig =>
     applyCapabilityConfigGuards(config, capabilities);
 
+  let aggregateLayout: { sync(): void } | undefined;
+
   const setConfig = (
     next: ToolDisplayConfig,
     ctx: ExtensionCommandContext,
@@ -73,6 +77,7 @@ export default function toolDisplayExtension(pi: ExtensionAPI): void {
     const normalized = normalizeToolDisplayConfig(next);
     const requiresReload = ownershipChanged(config, normalized);
     config = normalized;
+    aggregateLayout?.sync();
 
     const saved = saveToolDisplayConfig(normalized);
     if (!saved.success && saved.error) {
@@ -87,7 +92,12 @@ export default function toolDisplayExtension(pi: ExtensionAPI): void {
     }
   };
 
-  registerToolDisplayOverrides(pi, getEffectiveConfig);
+  const diffToolDefinition = registerToolDisplayOverrides(pi, getEffectiveConfig);
+  aggregateLayout = registerAggregateDisplay(pi, getEffectiveConfig, {
+    ToolExecutionComponent: (piCodingAgent as unknown as Record<string, unknown>).ToolExecutionComponent,
+    AssistantMessageComponent: (piCodingAgent as unknown as Record<string, unknown>).AssistantMessageComponent,
+    diffToolDefinition,
+  });
   registerNativeUserMessageBox(pi, getConfig);
   registerThinkingLabeling(pi, getConfig);
 

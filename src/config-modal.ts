@@ -158,6 +158,7 @@ function summarizeConfig(config: ToolDisplayConfig, capabilities: ToolDisplayCap
 		`userBox=${toOnOff(config.enableNativeUserMessageBox)}`,
 		`projectConfig=${toOnOff(config.projectConfig)}`,
 		`layout=${config.toolCallLayout}`,
+		`aggregate=D${toOnOff(config.aggregateShowDiffs)}F${toOnOff(config.aggregateFoldMessages)}`,
 		`read=${config.readOutputMode}`,
 		`search=${config.searchOutputMode}`,
 		`codemode=${config.codemodeOutputMode}`,
@@ -793,6 +794,73 @@ export function buildInspectorSettings(
 			searchTerms: ["config", "path", "project", "workspace", "json"],
 		},
 		{
+			id: "aggregateFoldMessages",
+			label: "Aggregate fold messages",
+			currentValue: toOnOff(config.aggregateFoldMessages),
+			values: ["on", "off"],
+			inspectorTitle: "Aggregate Fold Messages",
+			inspectorSummary: [
+				"In aggregate layout, hides assistant messages that made tool calls while the ledger is shown.",
+				"The final assistant answer remains visible.",
+			],
+			inspectorOptions: ["on — fold intermediate tool-calling messages", "off — keep assistant messages visible"],
+			inspectorPath: configPath,
+			searchTerms: ["aggregate", "fold", "messages", "assistant", "ledger"],
+		},
+		{
+			id: "aggregateShowDiffs",
+			label: "Aggregate show diffs",
+			currentValue: toOnOff(config.aggregateShowDiffs),
+			values: ["on", "off"],
+			inspectorTitle: "Aggregate Show Diffs",
+			inspectorSummary: [
+				"In aggregate layout, keeps edit and write rows and their diffs visible while the ledger counts them.",
+			],
+			inspectorOptions: ["on — show edit/write diffs", "off — ledger only"],
+			inspectorPath: configPath,
+			searchTerms: ["aggregate", "diffs", "edit", "write", "ledger"],
+		},
+		{
+			id: "aggregateReceipt.duration",
+			label: "Receipt duration",
+			currentValue: toOnOff(config.aggregateReceipt.duration),
+			values: ["on", "off"],
+			inspectorTitle: "Receipt Duration",
+			inspectorSummary: ["Shows run duration in the aggregate receipt line."],
+			inspectorOptions: ["on — show took duration", "off — hide duration"],
+			searchTerms: ["aggregate", "receipt", "duration", "time"],
+		},
+		{
+			id: "aggregateReceipt.tokens",
+			label: "Receipt tokens",
+			currentValue: toOnOff(config.aggregateReceipt.tokens),
+			values: ["on", "off"],
+			inspectorTitle: "Receipt Tokens",
+			inspectorSummary: ["Shows input and output token counts in the aggregate receipt line."],
+			inspectorOptions: ["on — show token counts", "off — hide token counts"],
+			searchTerms: ["aggregate", "receipt", "tokens", "usage"],
+		},
+		{
+			id: "aggregateReceipt.cacheReads",
+			label: "Receipt cache reads",
+			currentValue: toOnOff(config.aggregateReceipt.cacheReads),
+			values: ["on", "off"],
+			inspectorTitle: "Receipt Cache Reads",
+			inspectorSummary: ["Shows prompt cache read token counts in the aggregate receipt line."],
+			inspectorOptions: ["on — show cache reads", "off — hide cache reads"],
+			searchTerms: ["aggregate", "receipt", "cache", "reads"],
+		},
+		{
+			id: "aggregateReceipt.localTime",
+			label: "Receipt local time",
+			currentValue: toOnOff(config.aggregateReceipt.localTime),
+			values: ["on", "off"],
+			inspectorTitle: "Receipt Local Time",
+			inspectorSummary: ["Shows the local completion time in the aggregate receipt line."],
+			inspectorOptions: ["on — show local time", "off — hide local time"],
+			searchTerms: ["aggregate", "receipt", "local", "time"],
+		},
+		{
 			id: "about.version",
 			label: "Extension version",
 			currentValue: detectExtensionVersion(),
@@ -943,6 +1011,18 @@ export function applySetting(config: ToolDisplayConfig, id: string, value: strin
 					? (value as ToolCallLayout)
 					: config.toolCallLayout,
 			};
+		case "aggregateFoldMessages":
+			return { ...config, aggregateFoldMessages: value === "on" };
+		case "aggregateShowDiffs":
+			return { ...config, aggregateShowDiffs: value === "on" };
+		case "aggregateReceipt.duration":
+			return { ...config, aggregateReceipt: { ...config.aggregateReceipt, duration: value === "on" } };
+		case "aggregateReceipt.tokens":
+			return { ...config, aggregateReceipt: { ...config.aggregateReceipt, tokens: value === "on" } };
+		case "aggregateReceipt.cacheReads":
+			return { ...config, aggregateReceipt: { ...config.aggregateReceipt, cacheReads: value === "on" } };
+		case "aggregateReceipt.localTime":
+			return { ...config, aggregateReceipt: { ...config.aggregateReceipt, localTime: value === "on" } };
 		case "bashIntentMode":
 			return {
 				...config,

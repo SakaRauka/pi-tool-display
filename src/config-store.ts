@@ -201,6 +201,7 @@ function cloneDefaultConfig(): ToolDisplayConfig {
 		...DEFAULT_TOOL_DISPLAY_CONFIG,
 		registerToolOverrides: { ...DEFAULT_TOOL_DISPLAY_CONFIG.registerToolOverrides },
 		customToolOverrides: cloneCustomToolOverrides(DEFAULT_TOOL_DISPLAY_CONFIG.customToolOverrides),
+		aggregateReceipt: { ...DEFAULT_TOOL_DISPLAY_CONFIG.aggregateReceipt },
 	};
 }
 
@@ -317,6 +318,17 @@ function normalizeCustomToolOverrides(rawOverrides: unknown): Record<string, Cus
 	return overrides;
 }
 
+export function normalizeAggregateReceipt(raw: unknown): ToolDisplayConfig["aggregateReceipt"] {
+	const source = toRecord(raw);
+	const defaults = DEFAULT_TOOL_DISPLAY_CONFIG.aggregateReceipt;
+	return {
+		duration: toBoolean(source.duration, defaults.duration),
+		tokens: toBoolean(source.tokens, defaults.tokens),
+		cacheReads: toBoolean(source.cacheReads, defaults.cacheReads),
+		localTime: toBoolean(source.localTime, defaults.localTime),
+	};
+}
+
 export function normalizeToolDisplayConfig(raw: unknown): ToolDisplayConfig {
 	const source =
 		typeof raw === "object" && raw !== null ? (raw as LegacyToolDisplayConfigSource) : ({} as LegacyToolDisplayConfigSource);
@@ -334,6 +346,15 @@ export function normalizeToolDisplayConfig(raw: unknown): ToolDisplayConfig {
 		),
 		projectConfig: toBoolean(source.projectConfig, DEFAULT_TOOL_DISPLAY_CONFIG.projectConfig),
 		toolCallLayout: toToolCallLayout(source.toolCallLayout),
+		aggregateFoldMessages: toBoolean(
+			source.aggregateFoldMessages,
+			DEFAULT_TOOL_DISPLAY_CONFIG.aggregateFoldMessages,
+		),
+		aggregateShowDiffs: toBoolean(
+			source.aggregateShowDiffs,
+			DEFAULT_TOOL_DISPLAY_CONFIG.aggregateShowDiffs,
+		),
+		aggregateReceipt: normalizeAggregateReceipt(source.aggregateReceipt),
 		thinkingLabel: toBoolean(source.thinkingLabel, DEFAULT_TOOL_DISPLAY_CONFIG.thinkingLabel),
 		readOutputMode: toReadOutputMode(source.readOutputMode),
 		searchOutputMode: toSearchOutputMode(source.searchOutputMode),

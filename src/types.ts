@@ -50,6 +50,13 @@ export interface CustomToolOverrideConfig {
 	outputMode: CustomToolOutputMode;
 }
 
+export interface AggregateReceiptConfig {
+	duration: boolean;
+	tokens: boolean;
+	cacheReads: boolean;
+	localTime: boolean;
+}
+
 export interface ToolDisplayConfig {
 	enabled: boolean;
 	registerToolOverrides: ToolOverrideOwnership;
@@ -57,6 +64,9 @@ export interface ToolDisplayConfig {
 	enableNativeUserMessageBox: boolean;
 	projectConfig: boolean;
 	toolCallLayout: ToolCallLayout;
+	aggregateFoldMessages: boolean;
+	aggregateShowDiffs: boolean;
+	aggregateReceipt: AggregateReceiptConfig;
 	thinkingLabel: boolean;
 	readOutputMode: ReadOutputMode;
 	searchOutputMode: SearchOutputMode;
@@ -97,6 +107,14 @@ export const DEFAULT_TOOL_DISPLAY_CONFIG: ToolDisplayConfig = {
 	enableNativeUserMessageBox: true,
 	projectConfig: true,
 	toolCallLayout: "individual",
+	aggregateFoldMessages: false,
+	aggregateShowDiffs: true,
+	aggregateReceipt: {
+		duration: true,
+		tokens: true,
+		cacheReads: true,
+		localTime: true,
+	},
 	thinkingLabel: false,
 	readOutputMode: "hidden",
 	searchOutputMode: "hidden",
