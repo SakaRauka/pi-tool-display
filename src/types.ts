@@ -63,6 +63,7 @@ export interface ToolDisplayConfig {
 	expandedPreviewMaxLines: number;
 	bashOutputMode: BashOutputMode;
 	bashCollapsedLines: number;
+	bashCommandCollapsedLines: number;
 	bashCommandMaxChars: number;
 	bashIntentMode: BashIntentMode;
 	bashIntentShowCommand: boolean;
@@ -101,6 +102,7 @@ export const DEFAULT_TOOL_DISPLAY_CONFIG: ToolDisplayConfig = {
 	expandedPreviewMaxLines: 4000,
 	bashOutputMode: "opencode",
 	bashCollapsedLines: 10,
+	bashCommandCollapsedLines: 3,
 	bashCommandMaxChars: 0,
 	bashIntentMode: "off",
 	bashIntentShowCommand: false,

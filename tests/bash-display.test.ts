@@ -173,10 +173,10 @@ test("renderBashCall applies ANSI bold to the dollar sign with ANSI theme", () =
 	assert.ok(rendered.includes("\x1b[1m$\x1b[0m"), `expected bold $ in: ${JSON.stringify(rendered)}`);
 });
 
-test("renderBashCall applies ANSI color to command with ANSI theme", () => {
+test("renderBashCall applies ANSI color and bold to command with ANSI theme", () => {
 	const text = renderBashCall({ command: "ls" }, createAnsiTheme(), makeContext());
 	const rendered = renderedText(text);
-	assert.ok(rendered.includes("\x1b[92mls\x1b[0m"), `expected green ls in: ${JSON.stringify(rendered)}`);
+	assert.ok(rendered.includes("\x1b[92m\x1b[1mls\x1b[0m\x1b[0m"), `expected green bold ls in: ${JSON.stringify(rendered)}`);
 });
 
 // ─── Context States ──────────────────────────────────────────────────────────

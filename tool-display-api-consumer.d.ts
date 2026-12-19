@@ -1,8 +1,10 @@
 export type RuntimeToolDefinition = Record<string, unknown>;
 
 export interface ToolDisplayAdapter {
-  kind?: "read" | "edit" | "mcp" | "generic";
+  kind?: "read" | "edit" | "mcp" | "search" | "generic";
   overrideExistingRenderers?: boolean;
+  searchUnit?: string;
+  searchUnitPlural?: string;
 }
 
 export interface ToolDisplayApi {
@@ -28,3 +30,5 @@ export declare function decorateToolForDisplay<T extends object>(
 ): T;
 
 export declare function decorateMcpToolForDisplay<T extends RuntimeToolDefinition>(tool: T): T;
+
+export declare function claimBuiltInToolDisplay(toolName: string, owner: string): void;

@@ -340,6 +340,12 @@ export function normalizeToolDisplayConfig(raw: unknown): ToolDisplayConfig {
 		),
 		bashOutputMode: toBashOutputMode(source.bashOutputMode),
 		bashCollapsedLines: clampNumber(source.bashCollapsedLines, 0, 80, DEFAULT_TOOL_DISPLAY_CONFIG.bashCollapsedLines),
+		bashCommandCollapsedLines: clampNumber(
+			source.bashCommandCollapsedLines,
+			0,
+			80,
+			DEFAULT_TOOL_DISPLAY_CONFIG.bashCommandCollapsedLines,
+		),
 		bashCommandMaxChars: clampNumber(source.bashCommandMaxChars, 0, 2000, DEFAULT_TOOL_DISPLAY_CONFIG.bashCommandMaxChars),
 		bashIntentMode: toBashIntentMode(source.bashIntentMode),
 		bashIntentShowCommand: toBoolean(

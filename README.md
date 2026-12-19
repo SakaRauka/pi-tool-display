@@ -77,6 +77,7 @@ Stored at `<agent-dir>/pi-tool-display.json` (respects `PI_CODING_AGENT_DIR`). L
 | `expandedPreviewMaxLines` | `4000` | Cap when fully expanded |
 | `bashOutputMode` | `opencode` | `opencode` (collapse) / `summary` (line count) / `preview` |
 | `bashCollapsedLines` | `10` | Collapsed bash lines in opencode mode |
+| `bashCommandCollapsedLines` | `3` | Max rendered bash command rows while collapsed (`0` = unlimited; Ctrl+O expands) |
 | `bashCommandMaxChars` | `0` | Truncate displayed bash commands (`0` = off) |
 | `bashIntentMode` | `off` | `off` / `render` (intent header) / `render-and-instruct` (header + system prompt note) |
 | `bashIntentShowCommand` | `false` | Show the raw command under the intent header |
@@ -111,7 +112,7 @@ import { decorateToolForDisplay } from "pi-tool-display/tool-display-api-consume
 decorateToolForDisplay(tool, { kind: "generic" });
 ```
 
-Registers a render adapter under the tool's name and returns the tool unchanged. Pi renders it through this extension's resolver regardless of load order, and `outputSchema` plus structured results pass through untouched. `kind` is one of `"read"`, `"edit"`, `"mcp"`, `"generic"`.
+Registers a render adapter under the tool's name and returns the tool unchanged. Pi renders it through this extension's resolver regardless of load order, and `outputSchema` plus structured results pass through untouched. `kind` is one of `"read"`, `"edit"`, `"mcp"`, `"search"`, `"generic"`. A `search` adapter accepts `searchUnit` / `searchUnitPlural` (defaults `match` / `matches`). Another extension that owns a built-in tool can call `claimBuiltInToolDisplay(toolName, owner)` so this extension defers that tool to `next()`.
 
 ## Troubleshooting
 

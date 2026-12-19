@@ -31,6 +31,7 @@
   "expandedPreviewMaxLines": 4000,
   "bashOutputMode": "opencode",
   "bashCollapsedLines": 10,
+  "bashCommandCollapsedLines": 3,
   "bashCommandMaxChars": 0,
   "bashIntentMode": "off",
   "bashIntentShowCommand": false,

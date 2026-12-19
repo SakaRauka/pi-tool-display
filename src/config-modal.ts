@@ -57,6 +57,7 @@ function summarizeConfig(config: ToolDisplayConfig, capabilities: ToolDisplayCap
 		`expandedMax=${config.expandedPreviewMaxLines}`,
 		`bash=${config.bashOutputMode}`,
 		`bashLines=${config.bashCollapsedLines}`,
+		`bashCmdLines=${config.bashCommandCollapsedLines}`,
 		`diff=${config.diffViewMode}/${config.diffIndicatorMode}@${config.diffSplitMinWidth}`,
 		`diffLines=${config.diffCollapsedLines}`,
 		`diffWrap=${toOnOff(config.diffWordWrap)}`,
@@ -720,6 +721,11 @@ export function applySetting(config: ToolDisplayConfig, id: string, value: strin
 			return {
 				...config,
 				bashCollapsedLines: parseNumber(value, config.bashCollapsedLines),
+			};
+		case "bashCommandCollapsedLines":
+			return {
+				...config,
+				bashCommandCollapsedLines: parseNumber(value, config.bashCommandCollapsedLines),
 			};
 		case "diffViewMode":
 			return {

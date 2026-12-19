@@ -1,4 +1,4 @@
-import { Text } from "@earendil-works/pi-tui";
+import { Text, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { sanitizeAnsiForThemedOutput, type UntrustedTextSanitizer } from "./ansi-utils.js";
 import { extractProgramName } from "./bash-intent.js";
 import { registerCleanup, unregisterCleanup } from "./disposable.js";
@@ -37,6 +37,9 @@ interface BashSpinnerState {
 export interface BashPreviewCache {
 	key?: string;
 	preview?: string;
+	bodyLines?: string[];
+	tail?: string;
+	rowLimit?: number;
 }
 
 interface BashSpinnerStateCarrier {
@@ -56,6 +59,50 @@ interface BashCallRenderContextLike {
 	toolCallId?: string;
 	/** Recorded execution time pi provides once the result is final (undefined while partial). */
 	durationMs?: number;
+}
+
+export class BashCallText extends Text {
+	private fullText = "";
+	private maxLines = 0;
+	private overflowLabel: (hidden: number) => string = (hidden) => `… +${hidden} lines`;
+
+	constructor(text = "", maxLines = 0, overflowLabel?: (hidden: number) => string) {
+		super(text, 0, 0);
+		this.fullText = text;
+		this.maxLines = Math.max(0, Math.floor(maxLines));
+		if (overflowLabel) {
+			this.overflowLabel = overflowLabel;
+		}
+	}
+
+	setCappedText(text: string, maxLines: number, overflowLabel: (hidden: number) => string): void {
+		this.fullText = text;
+		this.maxLines = Math.max(0, Math.floor(maxLines));
+		this.overflowLabel = overflowLabel;
+		super.setText(text);
+	}
+
+	override setText(text: string): void {
+		this.fullText = text;
+		super.setText(text);
+	}
+
+	override render(width: number): readonly string[] {
+		if (this.maxLines > 0) {
+			const rows = wrapTextWithAnsi(this.fullText.replace(/\t/g, "   "), Math.max(1, width));
+			if (rows.length > this.maxLines) {
+				const hidden = rows.length - this.maxLines;
+				super.setText(`${rows.slice(0, this.maxLines).join("\n")}\n${this.overflowLabel(hidden)}`);
+			} else {
+				super.setText(this.fullText);
+			}
+		}
+		const rendered = super.render(width);
+		if (this.maxLines > 0) {
+			super.setText(this.fullText);
+		}
+		return rendered;
+	}
 }
 
 const spinnerStatesByToolCallId = new Map<string, BashSpinnerState>();
@@ -336,7 +383,7 @@ function buildBashCallText(
 			? theme.fg("muted", ` · took ${formatTookDuration(finishedMs)}`)
 			: "";
 
-	const prompt = intentHeader ?? `${theme.fg("toolTitle", theme.bold("$"))} ${theme.fg("accent", commandDisplay)}`;
+	const prompt = intentHeader ?? `${theme.fg("toolTitle", theme.bold("$"))} ${theme.fg("accent", theme.bold(commandDisplay))}`;
 	// Suffixes (shell/timeout/elapsed) belong on the header line, before the
 	// expanded command body appended by buildIntentHeader.
 	const [head, ...rest] = prompt.split("\n");
@@ -351,8 +398,22 @@ export function renderBashCall(
 	maxCommandChars?: number,
 	intentOptions?: BashIntentRenderOptions,
 	sanitize: UntrustedTextSanitizer = sanitizeAnsiForThemedOutput,
+	maxCommandLines = 0,
 ): Text {
-	const text = context.lastComponent instanceof Text ? context.lastComponent : new Text("", 0, 0);
+	const text = context.lastComponent instanceof Text
+		? context.lastComponent
+		: new BashCallText("", 0);
+	const renderText = (value: string, expanded: boolean): Text => {
+		const maxLines = expanded ? 0 : Math.max(0, maxCommandLines);
+		const overflowLabel = (hidden: number): string =>
+			theme.fg("muted", `… +${hidden} ${hidden === 1 ? "line" : "lines"}`);
+		if (text instanceof BashCallText) {
+			text.setCappedText(value, maxLines, overflowLabel);
+		} else {
+			text.setText(value);
+		}
+		return text;
+	};
 	const carrier = toStateCarrier(context.state);
 	const toolCallId = getToolCallId(context);
 	const shouldSpin = context.executionStarted && context.isPartial;
@@ -370,7 +431,7 @@ export function renderBashCall(
 		if (spinnerState) {
 			stopSpinner(toolCallId, spinnerState);
 		}
-		text.setText(
+		return renderText(
 			buildBashCallText(
 				args,
 				theme,
@@ -382,8 +443,8 @@ export function renderBashCall(
 				maxCommandChars,
 				sanitize,
 			),
+			context.expanded === true,
 		);
-		return text;
 	}
 
 	const spinnerState = getOrCreateSpinnerState(toolCallId, carrier);
@@ -392,7 +453,7 @@ export function renderBashCall(
 		if (!spinnerState.timer && typeof context.invalidate === "function") {
 			const timer = setInterval(() => {
 				spinnerState.frameIndex = (spinnerState.frameIndex + 1) % BASH_SPINNER_FRAMES.length;
-				text.setText(
+				renderText(
 					buildBashCallText(
 						args,
 						theme,
@@ -404,6 +465,7 @@ export function renderBashCall(
 						maxCommandChars,
 						sanitize,
 					),
+					context.expanded === true,
 				);
 				context.invalidate?.();
 			}, BASH_SPINNER_INTERVAL_MS);
@@ -424,6 +486,8 @@ export function renderBashCall(
 	const elapsedMs = spinnerState?.startedAt !== undefined
 		? Date.now() - spinnerState.startedAt
 		: undefined;
-	text.setText(buildBashCallText(args, theme, intentOptions, context.expanded === true, spinnerFrame, elapsedMs, undefined, maxCommandChars, sanitize));
-	return text;
+	return renderText(
+		buildBashCallText(args, theme, intentOptions, context.expanded === true, spinnerFrame, elapsedMs, undefined, maxCommandChars, sanitize),
+		context.expanded === true,
+	);
 }

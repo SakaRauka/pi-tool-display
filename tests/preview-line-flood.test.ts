@@ -21,11 +21,11 @@ function createStub(): { api: Parameters<typeof registerToolDisplayOverrides>[0]
 	return { api, resolvers };
 }
 
-function toText(component: unknown): string {
+function toText(component: unknown, width = 4000): string {
 	const render = (component as { render?: unknown })?.render;
 	assert.equal(typeof render, "function", "expected a renderable component");
-	return (component as { render: (width: number) => string[] })
-		.render(4000)
+	return (component as { render: (width: number) => readonly string[] })
+		.render(width)
 		.map((line) => line.replace(/\x1b\[[0-9;]*m/g, "").trimEnd())
 		.join("\n")
 		.trim();
@@ -41,7 +41,7 @@ function bashRenderers(overrides: Partial<ToolDisplayConfig> = {}) {
 	return renderers;
 }
 
-test("collapsed bash preview caps extremely long single lines (issue #36)", () => {
+test("collapsed bash preview bounds wrapped rows for extremely long single lines (issue #36)", () => {
 	const renderers = bashRenderers({ bashOutputMode: "opencode", bashCollapsedLines: 5 });
 	const oneHugeLine = "x".repeat(100_000);
 
@@ -52,11 +52,14 @@ test("collapsed bash preview caps extremely long single lines (issue #36)", () =
 			THEME,
 			{ args: { command: "printf huge" }, isError: false, isPartial: false, argsComplete: true },
 		),
+		40,
 	);
 
-	// The 100k-character line must not reach the viewport in full.
-	assert.ok(output.length < 5000, `expected a bounded preview, got ${output.length} chars`);
-	assert.match(output, /chars truncated/);
+	assert.ok(output.length < 1000, `expected a bounded preview, got ${output.length} chars`);
+	const collapsed = output.replace(/\s+/g, " ");
+	assert.match(collapsed, /more wrapped row/);
+	assert.match(collapsed, /Ctrl\+O to expand/);
+	assert.equal(output.includes("x".repeat(1000)), false);
 });
 
 test("expanded bash preview keeps full fidelity for explicitly requested output", () => {
@@ -75,7 +78,7 @@ test("expanded bash preview keeps full fidelity for explicitly requested output"
 	assert.ok(output.length >= 100_000, "expanded output is not length-capped");
 });
 
-test("collapsed multi-line previews cap only the oversized lines", () => {
+test("collapsed multi-line previews stay row-bounded", () => {
 	const renderers = bashRenderers({ bashOutputMode: "opencode", bashCollapsedLines: 5 });
 	const text = `short line\n${"y".repeat(50_000)}\nanother short line\n`;
 
@@ -86,9 +89,10 @@ test("collapsed multi-line previews cap only the oversized lines", () => {
 			THEME,
 			{ args: { command: "printf mixed" }, isError: false, isPartial: false, argsComplete: true },
 		),
+		40,
 	);
 
 	assert.match(output, /short line/);
-	assert.match(output, /another short line/);
-	assert.match(output, /chars truncated/);
+	assert.match(output, /more wrapped row/);
+	assert.ok(output.length < 1000, `expected a bounded preview, got ${output.length} chars`);
 });

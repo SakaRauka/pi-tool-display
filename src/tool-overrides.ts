@@ -40,6 +40,7 @@ import {
   isMcpToolCandidate,
   toRecord,
 } from "./tool-metadata.js";
+import { WrappedPreviewText } from "./wrapped-preview.js";
 import { BUILT_IN_TOOL_OVERRIDE_NAMES } from "./types.js";
 import { toCustomToolOverrideKind, toCustomToolOutputMode, normalizeCustomToolOverrideEntry } from "./config-store.js";
 import type {
@@ -122,9 +123,10 @@ const EDIT_PENDING_PREVIEW_STATE_KEY = "__piToolDisplayEditPendingPreview";
 const WRITE_PENDING_PREVIEW_STATE_KEY = "__piToolDisplayWritePendingPreview";
 
 const TOOL_DISPLAY_API_KEY = Symbol.for("pi-tool-display.api.v1");
+const TOOL_DISPLAY_EXTERNAL_OWNERS_KEY = Symbol.for("pi-tool-display.externalToolOwners.v1");
 const TOOL_DISPLAY_PENDING_DECORATIONS_KEY = Symbol.for("pi-tool-display.pendingDecorations.v1");
 
-export type ToolDisplayKind = "read" | "edit" | "mcp" | "generic";
+export type ToolDisplayKind = "read" | "edit" | "mcp" | "search" | "generic";
 
 export interface ToolDisplayAdapter {
   id?: string;
@@ -134,6 +136,8 @@ export interface ToolDisplayAdapter {
   pathFields?: string[];
   getPath?: (args: unknown) => string | undefined;
   getEditLineCount?: (args: unknown) => number;
+  searchUnit?: string;
+  searchUnitPlural?: string;
   renderCall?: (args: unknown, theme: RenderTheme, context: ToolRenderContextLike) => unknown;
   renderResult?: (result: unknown, options: ToolRenderResultOptions, theme: RenderTheme, context?: ToolRenderContextLike) => unknown;
 }
@@ -153,7 +157,13 @@ interface PendingToolDisplayDecoration {
 type GlobalWithToolDisplayApi = typeof globalThis & {
   [TOOL_DISPLAY_API_KEY]?: ToolDisplayApi;
   [TOOL_DISPLAY_PENDING_DECORATIONS_KEY]?: PendingToolDisplayDecoration[];
+  [TOOL_DISPLAY_EXTERNAL_OWNERS_KEY]?: Map<string, string>;
 };
+
+function getExternalToolOwner(toolName: string): string | undefined {
+  const owners = (globalThis as GlobalWithToolDisplayApi)[TOOL_DISPLAY_EXTERNAL_OWNERS_KEY];
+  return owners instanceof Map ? owners.get(toolName) : undefined;
+}
 
 function captureExistingWriteContent(
   cwd: string,
@@ -170,45 +180,65 @@ function captureExistingWriteContent(
   };
 }
 
-/**
- * Upper bound on the rendered length of a single preview line. Preview limits
- * count newline-delimited source lines, so one extremely long logical line
- * (minified JSON, stack traces) could otherwise wrap across hundreds of
- * terminal rows and flood the viewport (upstream issue #36).
- */
-const MAX_PREVIEW_LINE_COLUMNS = 2000;
-
-function capPreviewLineLengths(lines: string[]): string[] {
-  return lines.map((line) => {
-    if (line.length <= MAX_PREVIEW_LINE_COLUMNS) {
-      return line;
-    }
-    const hiddenChars = line.length - MAX_PREVIEW_LINE_COLUMNS;
-    return `${line.slice(0, MAX_PREVIEW_LINE_COLUMNS)}… (+${hiddenChars} chars truncated)`;
-  });
+interface PreviewBuildModel {
+  bodyLines: string[];
+  tail: string;
+  rowLimit: number;
 }
 
-function buildPreviewText(
+function buildPreviewModel(
   lines: string[],
   maxLines: number,
   theme: RenderTheme,
   expanded: boolean,
+  config: ToolDisplayConfig,
+  appendHints: (tail: string) => string,
   sanitize: UntrustedTextSanitizer = sanitizeAnsiForThemedOutput,
   formatHint: KeyHintFormatter = safeKeyHint,
-): string {
+): PreviewBuildModel {
   if (lines.length === 0) {
-    return theme.fg("muted", "↳ (no output)");
+    return {
+      bodyLines: [theme.fg("muted", "↳ (no output)")],
+      tail: appendHints(""),
+      rowLimit: 0,
+    };
   }
 
-  // Expanded output is explicitly requested and keeps full fidelity; collapsed
-  // previews cap per-line length so wrapping cannot flood the viewport.
-  const effectiveLines = expanded ? lines : capPreviewLineLengths(lines);
-  const { shown, remaining } = previewLines(effectiveLines, maxLines);
-  let text = shown
-    .map((line) => theme.fg("toolOutput", sanitize(line)))
-    .join("\n");
-  text += formatTruncationHint(remaining, expanded, theme, formatHint);
-  return text;
+  const rowLimit = expanded ? Math.max(0, config.expandedPreviewMaxLines) : Math.max(0, maxLines);
+  const { shown, remaining } = previewLines(lines, maxLines);
+  return {
+    bodyLines: shown.map((line) => theme.fg("toolOutput", sanitize(line))),
+    tail: appendHints(formatTruncationHint(remaining, expanded, theme, formatHint)),
+    rowLimit,
+  };
+}
+
+function createWrappedPreview(
+  model: PreviewBuildModel,
+  theme: RenderTheme,
+  expanded: boolean,
+): WrappedPreviewText {
+  return new WrappedPreviewText({
+    bodyLines: model.bodyLines,
+    tail: model.tail,
+    rowLimit: model.rowLimit,
+    expanded,
+    formatOmitted: (text) => theme.fg("muted", text),
+  });
+}
+
+function buildPreviewResult(
+  lines: string[],
+  maxLines: number,
+  theme: RenderTheme,
+  expanded: boolean,
+  config: ToolDisplayConfig,
+  appendHints: (tail: string) => string = (tail) => tail,
+  sanitize: UntrustedTextSanitizer = sanitizeAnsiForThemedOutput,
+  formatHint: KeyHintFormatter = safeKeyHint,
+): Text {
+  const model = buildPreviewModel(lines, maxLines, theme, expanded, config, appendHints, sanitize, formatHint);
+  return createWrappedPreview(model, theme, expanded);
 }
 
 function prepareOutputLines(
@@ -697,8 +727,16 @@ function renderPreviewText(
   const maxLines = useExpanded
     ? getExpandedPreviewLineLimit(lines, config)
     : config.previewLines;
-  const preview = buildPreviewText(lines, maxLines, theme, useExpanded, resolveUntrustedTextSanitizer(config), formatHint);
-  return textResult(appendHints(preview));
+  return buildPreviewResult(
+    lines,
+    maxLines,
+    theme,
+    useExpanded,
+    config,
+    appendHints,
+    resolveUntrustedTextSanitizer(config),
+    formatHint,
+  );
 }
 
 function formatReadSummary(
@@ -779,23 +817,23 @@ function partialResultText(theme: RenderTheme, label: string): Text {
   return textResult(theme.fg("warning", label));
 }
 
-function buildBashPreviewWithHintsString(
+function buildBashPreviewAppendHints(
   lines: string[],
-  maxLines: number,
   config: ToolDisplayConfig,
   theme: RenderTheme,
   options: ToolRenderResultOptions,
   details: BashToolDetails | undefined,
-  formatHint: KeyHintFormatter,
-): string {
-  let preview = buildPreviewText(lines, maxLines, theme, options.expanded, resolveUntrustedTextSanitizer(config), formatHint);
-  if (config.showTruncationHints) {
-    preview += formatBashTruncationHints(details, theme);
-  }
-  if (options.expanded) {
-    preview += formatExpandedPreviewCapHint(lines, config, theme);
-  }
-  return preview;
+): (tail: string) => string {
+  return (tail) => {
+    let text = tail;
+    if (config.showTruncationHints) {
+      text += formatBashTruncationHints(details, theme);
+    }
+    if (options.expanded) {
+      text += formatExpandedPreviewCapHint(lines, config, theme);
+    }
+    return text;
+  };
 }
 
 function renderBashPreviewWithHints(
@@ -807,7 +845,16 @@ function renderBashPreviewWithHints(
   details: BashToolDetails | undefined,
   formatHint: KeyHintFormatter = safeKeyHint,
 ): Text {
-  return textResult(buildBashPreviewWithHintsString(lines, maxLines, config, theme, options, details, formatHint));
+  return buildPreviewResult(
+    lines,
+    maxLines,
+    theme,
+    options.expanded,
+    config,
+    buildBashPreviewAppendHints(lines, config, theme, options, details),
+    resolveUntrustedTextSanitizer(config),
+    formatHint,
+  );
 }
 
 function prepareBashLivePreview(
@@ -839,18 +886,38 @@ function renderBashLivePreview(
   if (!prepared) {
     return textResult("");
   }
-  // Streaming appends, so equal length means identical output: reuse the exact preview string
+  // Streaming appends, so equal length means identical output: reuse the exact preview model
   // and keep spinner ticks O(1) instead of re-splitting the whole output every tick.
   const cacheKey = `${rawOutput.length}|${options.expanded === true}|${prepared.maxLines}|${details?.truncation?.truncated === true}|${details?.fullOutputPath ?? ""}`;
-  if (cache?.key === cacheKey && typeof cache.preview === "string") {
-    return textResult(cache.preview);
+  if (
+    cache?.key === cacheKey &&
+    Array.isArray(cache.bodyLines) &&
+    typeof cache.tail === "string" &&
+    typeof cache.rowLimit === "number"
+  ) {
+    return createWrappedPreview(
+      { bodyLines: cache.bodyLines, tail: cache.tail, rowLimit: cache.rowLimit },
+      theme,
+      options.expanded,
+    );
   }
-  const preview = buildBashPreviewWithHintsString(prepared.lines, prepared.maxLines, config, theme, options, details, formatHint);
+  const model = buildPreviewModel(
+    prepared.lines,
+    prepared.maxLines,
+    theme,
+    options.expanded,
+    config,
+    buildBashPreviewAppendHints(prepared.lines, config, theme, options, details),
+    resolveUntrustedTextSanitizer(config),
+    formatHint,
+  );
   if (cache) {
     cache.key = cacheKey;
-    cache.preview = preview;
+    cache.bodyLines = model.bodyLines;
+    cache.tail = model.tail;
+    cache.rowLimit = model.rowLimit;
   }
-  return textResult(preview);
+  return createWrappedPreview(model, theme, options.expanded);
 }
 
 function renderBashErrorResult(
@@ -976,7 +1043,7 @@ function formatMcpCallLine(
         : toolLabel;
 
   return new Text(
-    `${theme.fg("toolTitle", theme.bold("MCP"))} ${theme.fg("accent", sanitize(target))}${argSuffix}`,
+    `${theme.fg("toolTitle", theme.bold("MCP"))} ${theme.fg("text", theme.bold(sanitize(target)))}${argSuffix}`,
     0,
     0,
   );
@@ -1087,7 +1154,7 @@ function formatSearchCallLine(
   sanitize: UntrustedTextSanitizer = sanitizeAnsiForThemedOutput,
 ): Text {
   return new Text(
-    `${theme.fg("toolTitle", theme.bold(toolName))} ${theme.fg("accent", sanitize(accent))}${theme.fg("muted", sanitize(mutedSuffix))}`,
+    `${theme.fg("toolTitle", theme.bold(toolName))} ${theme.fg("text", theme.bold(sanitize(accent)))}${theme.fg("muted", sanitize(mutedSuffix))}`,
     0,
     0,
   );
@@ -1135,6 +1202,25 @@ function getAdapterPath(args: unknown, adapter: ToolDisplayAdapter): string | un
   return undefined;
 }
 
+function renderSearchDisplayCall(
+  toolName: string,
+  args: unknown,
+  theme: RenderTheme,
+  sanitize: UntrustedTextSanitizer = sanitizeAnsiForThemedOutput,
+): Text {
+  const argRecord = toRecord(args);
+  const scope = getSearchScope(argRecord);
+  const globSuffix = argRecord.glob ? ` (${String(argRecord.glob)})` : "";
+  const limitSuffix = argRecord.limit !== undefined ? ` limit ${String(argRecord.limit)}` : "";
+  return formatSearchCallLine(
+    toolName,
+    `/${String(argRecord.pattern ?? "")}/`,
+    ` in ${scope}${globSuffix}${limitSuffix}`,
+    theme,
+    sanitize,
+  );
+}
+
 function renderReadDisplayCall(
   args: unknown,
   theme: RenderTheme,
@@ -1150,7 +1236,7 @@ function renderReadDisplayCall(
     const to = limit !== undefined ? from + limit - 1 : undefined;
     suffix = to ? `:${from}-${to}` : `:${from}`;
   }
-  const line = `${theme.fg("toolTitle", theme.bold("read"))} ${theme.fg("accent", path || "...")}${theme.fg("warning", suffix)}`;
+  const line = `${theme.fg("toolTitle", theme.bold("read"))} ${theme.fg("text", theme.bold(path || "..."))}${theme.fg("warning", suffix)}`;
   return textResult(line);
 }
 
@@ -1206,7 +1292,7 @@ function renderEditDisplayCall(
   const sanitize = resolveUntrustedTextSanitizer(getConfig());
   const path = sanitize(shortenPath(getAdapterPath(args, adapter)));
   const lineCount = adapter.getEditLineCount?.(args) ?? getEditLineCount(args);
-  const summaryText = `${theme.fg("toolTitle", theme.bold("edit"))} ${theme.fg("accent", path || "...")}${formatLineCountSuffix(lineCount, theme)}`;
+  const summaryText = `${theme.fg("toolTitle", theme.bold("edit"))} ${theme.fg("text", theme.bold(path || "..."))}${formatLineCountSuffix(lineCount, theme)}`;
   if (!context?.argsComplete || !context.isPartial) {
     return textResult(summaryText);
   }
@@ -1439,6 +1525,15 @@ function resolveToolRenderers(
     return adapterRenderers(toolName, adapter, getConfig);
   }
 
+  const externalOwner = getExternalToolOwner(toolName);
+  if (isBuiltInToolName(toolName) && externalOwner) {
+    logToolDisplayDebug("Skipped built-in tool display because another extension claimed it.", {
+      toolName,
+      owner: externalOwner,
+    });
+    return undefined;
+  }
+
   // 3. Built-in claims, driven by the registerToolOverrides config toggles.
   if (
     (BUILT_IN_TOOL_OVERRIDE_NAMES as readonly string[]).includes(toolName) &&
@@ -1526,6 +1621,9 @@ function adapterRenderers(
     renderers.renderCall = (args, theme) => renderReadDisplayCall(args, theme, adapter, resolveUntrustedTextSanitizer(getConfig()));
   } else if (kind === "edit") {
     renderers.renderCall = (args, theme, context) => renderEditDisplayCall(args, theme, context, adapter, getConfig);
+  } else if (kind === "search") {
+    renderers.renderCall = (args, theme) =>
+      renderSearchDisplayCall(toolName, args, theme, resolveUntrustedTextSanitizer(getConfig()));
   } else if (kind === "mcp") {
     const toolLabel = getTextField({ name: toolName }, "label") ?? (toolName === "mcp" ? "MCP Proxy" : `MCP ${toolName}`);
     renderers.renderCall = (args, theme) => formatMcpCallLine(toolName, toolLabel, toRecord(args), theme, resolveUntrustedTextSanitizer(getConfig()));
@@ -1538,6 +1636,19 @@ function adapterRenderers(
   } else if (kind === "edit") {
     renderers.renderResult = (result, options, theme, context) =>
       renderEditDisplayResult(result as ToolRenderInput & { isError?: boolean }, options, theme, context, adapter, getConfig);
+  } else if (kind === "search") {
+    const unit = adapter.searchUnit ?? "match";
+    const unitPlural = adapter.searchUnitPlural ?? (adapter.searchUnit ? undefined : "matches");
+    renderers.renderResult = (result, options, theme, context) =>
+      renderSearchToolResultWithConfig(
+        result as ToolRenderInput,
+        options,
+        theme,
+        getConfig,
+        unit,
+        unitPlural,
+        resolveKeyHint(context),
+      );
   } else if (kind === "mcp") {
     renderers.renderResult = (result, options, theme, context) => renderMcpResult(result as ToolRenderInput, options, getConfig(), theme, undefined, resolveKeyHint(context));
   }
@@ -1616,7 +1727,7 @@ function writeRenderers(getConfig: ConfigGetter, writeMeta: Map<string, WriteExe
       })
         ? formatWriteCallSuffix(lineCount, sizeBytes, theme)
         : "";
-      const summaryText = `${theme.fg("toolTitle", theme.bold("write"))} ${theme.fg("accent", path || "...")}${suffix}`;
+      const summaryText = `${theme.fg("toolTitle", theme.bold("write"))} ${theme.fg("text", theme.bold(path || "..."))}${suffix}`;
       if (!context?.argsComplete || !context?.isPartial) {
         return textResult(summaryText);
       }
@@ -1725,11 +1836,16 @@ function renderBashDisplayResult(
   const maxLines = options.expanded
     ? lines.length
     : config.bashCollapsedLines;
-  let text = buildPreviewText(lines, maxLines, theme, options.expanded, resolveUntrustedTextSanitizer(config), formatHint);
-  if (config.showTruncationHints) {
-    text += formatBashTruncationHints(details, theme);
-  }
-  return textResult(text);
+  return buildPreviewResult(
+    lines,
+    maxLines,
+    theme,
+    options.expanded,
+    config,
+    (tail) => config.showTruncationHints ? tail + formatBashTruncationHints(details, theme) : tail,
+    resolveUntrustedTextSanitizer(config),
+    formatHint,
+  );
 }
 
 function builtInRenderers(
@@ -1774,7 +1890,7 @@ function builtInRenderers(
       return renderBashCall(args, theme, context as never, config.bashCommandMaxChars, {
         intentMode: config.bashIntentMode,
         showCommand: config.bashIntentShowCommand,
-      }, resolveUntrustedTextSanitizer(config));
+      }, resolveUntrustedTextSanitizer(config), config.bashCommandCollapsedLines);
     },
     renderResult(result, options, theme, context) {
       return renderBashDisplayResult(result, options, theme, context, getConfig);

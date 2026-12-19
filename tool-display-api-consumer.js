@@ -1,5 +1,6 @@
 const TOOL_DISPLAY_API_KEY = Symbol.for("pi-tool-display.api.v1");
 const TOOL_DISPLAY_PENDING_DECORATIONS_KEY = Symbol.for("pi-tool-display.pendingDecorations.v1");
+const TOOL_DISPLAY_EXTERNAL_OWNERS_KEY = Symbol.for("pi-tool-display.externalToolOwners.v1");
 
 export function getToolDisplayApi() {
   const api = globalThis[TOOL_DISPLAY_API_KEY];
@@ -37,4 +38,11 @@ export function decorateToolForDisplay(tool, adapter, options = {}) {
 
 export function decorateMcpToolForDisplay(tool) {
   return decorateToolForDisplay(tool, { kind: "mcp", overrideExistingRenderers: true });
+}
+
+export function claimBuiltInToolDisplay(toolName, owner) {
+  const existing = globalThis[TOOL_DISPLAY_EXTERNAL_OWNERS_KEY];
+  const owners = existing instanceof Map ? existing : new Map();
+  owners.set(toolName, owner);
+  globalThis[TOOL_DISPLAY_EXTERNAL_OWNERS_KEY] = owners;
 }
